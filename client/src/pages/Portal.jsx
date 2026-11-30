@@ -23,23 +23,43 @@ function generatePassword() {
 }
 const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast.success('Copied'); } catch { /* selectable on screen */ } };
 
-// Change order tables (e.g. "Pending COs", "Approved COs"): each line can have
-// a PDF of the change order. A line is identified across workbook re-uploads by
-// table + scope + CO number (Approved) or change order name (Pending), falling
-// back to the # column, e.g. "Approved COs|EI|CO4".
-const isCoSection = (s) => /\bCOs?\b|change order/i.test(`${s.title} ${s.subtitle || ''}`);
-function coLine(section) {
-  if (!isCoSection(section)) return null;
+// Tables whose lines can each have a PDF:
+//   - change orders (e.g. "Pending COs", "Approved COs"): the change order;
+//   - invoices (e.g. "Invoices"): the invoice.
+// A line is identified across workbook re-uploads by table + scope + a number
+// that stays put: the CO number (Approved) or change order name (Pending), or
+// the invoice number, falling back to the # column. E.g. "Approved COs|EI|CO4",
+// "Invoices||10482". The tab's title decides first, so an invoice tab whose
+// subtitle mentions change orders is still treated as invoices.
+const PDF_KINDS = {
+  co: { noun: 'change order' },
+  invoice: { noun: 'invoice' },
+};
+const kindFromText = (t) => (/invoice/i.test(t) ? 'invoice' : /\bCOs?\b|change order/i.test(t) ? 'co' : null);
+const pdfSectionKind = (s) => kindFromText(s.title || '') || kindFromText(s.subtitle || '');
+function pdfLine(section) {
+  const kind = pdfSectionKind(section);
+  if (!kind) return null;
+  const { noun } = PDF_KINDS[kind];
   const at = (re) => section.columns.findIndex((c) => re.test(c.label || ''));
-  const iScope = at(/^scope$/i), iCo = at(/^co\s*#$/i), iName = at(/^change order$/i), iNo = at(/^#$/), iDesc = at(/description/i);
+  const iScope = at(/^scope$/i), iNo = at(/^#$/), iDesc = at(/description/i);
+  const iCo = at(/^co\s*#$/i), iName = at(/^change order$/i);
+  const iInv = at(/^(invoice|inv\.?)\s*(#|no\.?|num(ber)?)?$/i);
   const cell = (r, i) => (i >= 0 && r.cells[i] != null ? String(r.cells[i]).trim() : '');
   return (r) => {
     if (r.total) return null;
-    const id = cell(r, iCo) || cell(r, iName) || cell(r, iNo);
-    if (!id) return null;
     const scope = cell(r, iScope);
-    const label = [scope, cell(r, iCo) || (cell(r, iNo) && `#${cell(r, iNo)}`), cell(r, iName)].filter(Boolean).join(' ');
-    return { key: `${section.title}|${scope}|${id}`.slice(0, 300), label: label || id, detail: cell(r, iDesc) };
+    let id, label;
+    if (kind === 'invoice') {
+      id = cell(r, iInv) || cell(r, iNo);
+      if (!id) return null;
+      label = [scope, `Invoice ${cell(r, iInv) || `#${cell(r, iNo)}`}`].filter(Boolean).join(' ');
+    } else {
+      id = cell(r, iCo) || cell(r, iName) || cell(r, iNo);
+      if (!id) return null;
+      label = [scope, cell(r, iCo) || (cell(r, iNo) && `#${cell(r, iNo)}`), cell(r, iName)].filter(Boolean).join(' ') || id;
+    }
+    return { key: `${section.title}|${scope}|${id}`.slice(0, 300), label, detail: cell(r, iDesc), noun };
   };
 }
 
@@ -50,7 +70,7 @@ function coLine(section) {
 // The table stays laid out (hidden) so the check re-runs as the window resizes.
 function SectionTable({ section, pdfs, canEdit, onOpenLine }) {
   const { columns, rows } = section;
-  const lineOf = onOpenLine ? coLine(section) : null;
+  const lineOf = onOpenLine ? pdfLine(section) : null;
   // A line opens when it has a PDF, or for editors (to attach one).
   const lineFor = (r) => {
     const l = lineOf && lineOf(r);
@@ -60,7 +80,7 @@ function SectionTable({ section, pdfs, canEdit, onOpenLine }) {
   };
   const icon = (l) => (
     <button type="button" onClick={(e) => { e.stopPropagation(); onOpenLine(l); }}
-      aria-label={l.pdf ? `View PDF: ${l.label}` : `Attach PDF: ${l.label}`} title={l.pdf ? 'View change order PDF' : 'Attach a PDF'}
+      aria-label={l.pdf ? `View PDF: ${l.label}` : `Attach PDF: ${l.label}`} title={l.pdf ? `View ${l.noun} PDF` : 'Attach a PDF'}
       className={`inline-flex align-middle p-0.5 rounded ${l.pdf ? 'text-primary hover:bg-primary/10' : 'text-muted-foreground/60 hover:text-foreground'}`}>
       {l.pdf ? <FileText className="w-4 h-4" aria-hidden="true" /> : <FilePlus2 className="w-4 h-4" aria-hidden="true" />}
     </button>
@@ -125,7 +145,7 @@ function SectionTable({ section, pdfs, canEdit, onOpenLine }) {
                 className={`rounded-xl border p-3 ${r.total ? 'border-primary/40 bg-secondary font-semibold' : 'border-border bg-card'} ${l ? 'cursor-pointer hover:border-primary/50' : ''}`}>
                 {l && (
                   <div className="mb-2 -mt-0.5 flex items-center gap-1 text-xs font-medium">
-                    {icon(l)}<span className={l.pdf ? 'text-primary' : 'text-muted-foreground'}>{l.pdf ? 'View change order PDF' : 'Attach a PDF'}</span>
+                    {icon(l)}<span className={l.pdf ? 'text-primary' : 'text-muted-foreground'}>{l.pdf ? `View ${l.noun} PDF` : 'Attach a PDF'}</span>
                   </div>
                 )}
                 <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1 text-sm">
@@ -161,16 +181,18 @@ function Sections({ sections, pdfs, canEdit, onOpenLine }) {
       </div>
       <section role="tabpanel" id={`portal-panel-${i}`} aria-labelledby={`portal-tab-${i}`} className="space-y-2">
         {s.subtitle && <h2 className="text-base font-semibold">{s.subtitle}</h2>}
-        {onOpenLine && isCoSection(s) && ((pdfs && Object.keys(pdfs).some((k) => k.startsWith(`${s.title}|`))) || canEdit) && (
-          <p className="text-xs text-muted-foreground">{canEdit ? 'Click a line to view its change order PDF, or to attach one.' : 'Click a line with a document icon to view the change order PDF.'}</p>
-        )}
+        {onOpenLine && pdfSectionKind(s) && ((pdfs && Object.keys(pdfs).some((k) => k.startsWith(`${s.title}|`))) || canEdit) && (() => {
+          const noun = PDF_KINDS[pdfSectionKind(s)].noun;
+          return <p className="text-xs text-muted-foreground">{canEdit ? `Click a line to view its ${noun} PDF, or to attach one.` : `Click a line with a document icon to view the ${noun} PDF.`}</p>;
+        })()}
         <SectionTable section={s} pdfs={pdfs} canEdit={canEdit} onOpenLine={onOpenLine} />
       </section>
     </div>
   );
 }
 
-// Panel showing one change order's PDF. Editors can attach, replace or remove it.
+// Panel showing one line's PDF (a change order or an invoice). Editors can
+// attach, replace or remove it.
 function CoPdfPanel({ portal, line, onClose, onChanged }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -210,7 +232,7 @@ function CoPdfPanel({ portal, line, onClose, onChanged }) {
     <Sheet open={!!line} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent side="right" className="w-full sm:max-w-4xl overflow-y-auto p-4 sm:p-6">
         <SheetTitle className="pr-8 leading-snug">{line?.label}</SheetTitle>
-        <SheetDescription className={line?.detail ? 'line-clamp-3' : 'sr-only'}>{line?.detail || 'Change order PDF'}</SheetDescription>
+        <SheetDescription className={line?.detail ? 'line-clamp-3' : 'sr-only'}>{line?.detail || `${line?.noun === 'invoice' ? 'Invoice' : 'Change order'} PDF`}</SheetDescription>
         {line && (
           <div className="mt-4 space-y-3">
             <div className="flex items-center gap-2 flex-wrap">
@@ -229,7 +251,7 @@ function CoPdfPanel({ portal, line, onClose, onChanged }) {
             </div>
             {!pdf ? (
               <div className="text-center py-14 rounded-2xl border border-dashed border-border text-sm text-muted-foreground">
-                No PDF attached to this change order yet.{portal.can_edit ? ' Attach one and customers will see it when they click this line.' : ''}
+                No PDF attached to this {line.noun || 'change order'} yet.{portal.can_edit ? ' Attach one and customers will see it when they click this line.' : ''}
               </div>
             ) : error ? <p className="text-sm text-destructive py-8 text-center">{error}</p>
               : !data ? <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin" /> Loading…</div>

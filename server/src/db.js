@@ -316,9 +316,10 @@ db.exec(`
     updated_date TEXT NOT NULL
   );
 `);
-// Customer Portal: one PDF per change order line (Pending / Approved COs).
-// row_key identifies the line across workbook re-uploads, e.g.
-// "Approved COs|EI|CO4" or "Pending COs|MI|W6 Support Relocation".
+// Customer Portal: one PDF per change order line (Pending / Approved COs) or
+// invoice line (Invoices). row_key identifies the line across workbook
+// re-uploads, e.g. "Approved COs|EI|CO4", "Pending COs|MI|W6 Support Relocation"
+// or "Invoices||10482".
 db.exec(`
   CREATE TABLE IF NOT EXISTS portal_co_pdfs (
     id TEXT PRIMARY KEY,

@@ -136,8 +136,10 @@ router.delete('/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-// ===== Change order PDFs =====
-// One PDF per change order line. Stored under uploads/portal/<portal id>/,
+// ===== Line PDFs (change orders and invoices) =====
+// One PDF per change order or invoice line; the client sends a row_key naming
+// the line, e.g. "Approved COs|EI|CO4" or "Invoices||10482". The table and
+// routes keep their original "co" names. Stored under uploads/portal/<portal id>/,
 // which /uploads never serves; only this portal's customers and our internal
 // users can open them, through here.
 const pdfDir = (pid) => path.join(uploadDir, 'portal', String(pid).replace(/[^a-zA-Z0-9]/g, ''));
@@ -187,11 +189,11 @@ router.post('/:id/co-pdfs', (req, res, next) => { if (editorFor(req, res)) next(
   (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'Choose a PDF file (50 MB max).' });
     const rowKey = String(req.body?.row_key || '').trim().slice(0, 300);
-    if (!rowKey) { removePdfFile(req.params.id, req.file.filename); return res.status(400).json({ error: 'Missing change order' }); }
+    if (!rowKey) { removePdfFile(req.params.id, req.file.filename); return res.status(400).json({ error: 'Missing line' }); }
     const old = db.prepare('SELECT * FROM portal_co_pdfs WHERE portal_id = ? AND row_key = ?').get(req.params.id, rowKey);
     const row = {
       id: id(), portal_id: req.params.id, row_key: rowKey,
-      name: String(req.file.originalname || 'Change order.pdf').slice(0, 200),
+      name: String(req.file.originalname || 'Document.pdf').slice(0, 200),
       stored_file: req.file.filename, size: req.file.size, uploaded_by: req.user.email, uploaded_date: now(),
     };
     db.transaction(() => {
