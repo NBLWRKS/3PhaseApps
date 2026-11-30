@@ -4,18 +4,27 @@
 // replaces the whole portal, edits included (its preview warns about them).
 //
 // Totals: a total row is recalculated after an edit, but only in the money and
-// number columns where it was the sum of the lines above it, either back to
-// the previous total row (a subtotal) or all of them (a grand total). A total
-// that meant something else in the workbook is left as it was.
+// number columns where it was one of these sums of the lines above it:
+//   - one scope's lines, when the total names that scope, e.g. "Total EI
+//     pending" = SUMIF(Scope = "EI") on Pending COs;
+//   - the lines back to the previous total row (a subtotal);
+//   - all of them (a grand total), e.g. "Total pending" or the Invoicing
+//     Packet total.
+// A total that meant something else in the workbook (e.g. a hand-picked set of
+// lines, or 85% of another total) is left as it was.
 
 const summable = (kind) => kind === 'currency' || kind === 'number';
 const near = (a, b) => Math.abs(a - b) < 0.005;
 const cents = (n) => Math.round(n * 100) / 100;
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function sumAbove(rows, ri, ci, segment) {
+// mode: 'segment' (back to the previous total), 'all', or 'scope' (all lines
+// whose scope column is `scope`).
+function sumAbove(rows, ri, ci, mode, scopeCi, scope) {
   let s = 0;
   for (let j = ri - 1; j >= 0; j--) {
-    if (rows[j].total) { if (segment) break; continue; }
+    if (rows[j].total) { if (mode === 'segment') break; continue; }
+    if (mode === 'scope' && String(rows[j].cells[scopeCi] ?? '').trim() !== scope) continue;
     const v = rows[j].cells[ci];
     if (typeof v === 'number') s += v;
   }
@@ -28,21 +37,28 @@ function sumAbove(rows, ri, ci, segment) {
 export function editSection(section, change) {
   const n = section.columns.length;
   const rows = section.rows.map((r) => ({ ...r, cells: Array.from({ length: n }, (_, i) => r.cells[i] ?? null) }));
-  const rules = new Map(); // total row -> [[column, segment?]]
+  const scopeCi = section.columns.findIndex((c) => /^scope$/i.test(c.label || ''));
+  const scopes = scopeCi < 0 ? [] : [...new Set(rows.filter((r) => !r.total).map((r) => String(r.cells[scopeCi] ?? '').trim()).filter(Boolean))];
+  const rules = new Map(); // total row -> [[column, mode, scope]]
   rows.forEach((r, ri) => {
     if (!r.total) return;
+    // The scope this total row names in its text, if exactly one.
+    const text = r.cells.filter((v) => typeof v === 'string').join(' ');
+    const named = scopes.filter((sc) => new RegExp(`(^|[^A-Za-z0-9])${escapeRe(sc)}([^A-Za-z0-9]|$)`).test(text));
+    const scope = named.length === 1 ? named[0] : null;
     const list = [];
     section.columns.forEach((c, ci) => {
       const v = r.cells[ci];
       if (!summable(c.kind) || typeof v !== 'number') return;
-      if (near(v, sumAbove(rows, ri, ci, true))) list.push([ci, true]);
-      else if (near(v, sumAbove(rows, ri, ci, false))) list.push([ci, false]);
+      if (scope && near(v, sumAbove(rows, ri, ci, 'scope', scopeCi, scope))) list.push([ci, 'scope', scope]);
+      else if (near(v, sumAbove(rows, ri, ci, 'segment'))) list.push([ci, 'segment']);
+      else if (near(v, sumAbove(rows, ri, ci, 'all'))) list.push([ci, 'all']);
     });
     if (list.length) rules.set(r, list);
   });
   change(rows);
   rows.forEach((r, ri) => {
-    for (const [ci, segment] of rules.get(r) || []) r.cells[ci] = sumAbove(rows, ri, ci, segment);
+    for (const [ci, mode, scope] of rules.get(r) || []) r.cells[ci] = sumAbove(rows, ri, ci, mode, scopeCi, scope);
   });
   return { ...section, rows };
 }

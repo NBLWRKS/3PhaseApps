@@ -26,17 +26,17 @@ const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast.
 
 // Tables whose lines can each have a PDF:
 //   - change orders (e.g. "Pending COs", "Approved COs"): the change order;
-//   - invoices (e.g. "Invoices"): the invoice.
+//   - invoices (e.g. "Invoicing Packet", "Invoices"): the invoice.
 // A line is identified across workbook re-uploads by table + scope + a number
 // that stays put: the CO number (Approved) or change order name (Pending), or
 // the invoice number, falling back to the # column. E.g. "Approved COs|EI|CO4",
-// "Invoices||10482". The tab's title decides first, so an invoice tab whose
-// subtitle mentions change orders is still treated as invoices.
+// "Invoicing Packet|MI|1476". The tab's title decides first, so the Invoicing
+// Packet (whose lines include COs) is treated as invoices.
 const PDF_KINDS = {
   co: { noun: 'change order' },
   invoice: { noun: 'invoice' },
 };
-const kindFromText = (t) => (/invoice/i.test(t) ? 'invoice' : /\bCOs?\b|change order/i.test(t) ? 'co' : null);
+const kindFromText = (t) => (/invoic/i.test(t) ? 'invoice' : /\bCOs?\b|change order/i.test(t) ? 'co' : null);
 const pdfSectionKind = (s) => kindFromText(s.title || '') || kindFromText(s.subtitle || '');
 // pdfLine(section) -> (row, rowIndex) -> { key, label, detail, noun } for every
 // line that isn't a total. key is null when the line has nothing to identify
