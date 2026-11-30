@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Building2, FileSpreadsheet, Loader2, LogOut, KeyRound, UserX, UserPlus, Copy, Pencil, Trash2, FileText, FilePlus2, Download, Upload } from 'lucide-react';
+import { ArrowLeft, Building2, FileSpreadsheet, Loader2, LogOut, KeyRound, UserX, UserPlus, Copy, Pencil, Trash2, FileText, FilePlus2, Download, Upload, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { readXlsx } from '@/lib/xlsxRead';
 import { sheetsToSections, formatCell, alignRight } from '@/lib/portalSections';
+import { editSection, newLineIndex, toInput, fromInput } from '@/lib/portalEdit';
 import AppSwitcher from '@/components/layout/AppSwitcher';
 import logo from '@/assets/logo.jpg';
 import usePortalLight from '@/lib/usePortalLight';
@@ -37,6 +38,10 @@ const PDF_KINDS = {
 };
 const kindFromText = (t) => (/invoice/i.test(t) ? 'invoice' : /\bCOs?\b|change order/i.test(t) ? 'co' : null);
 const pdfSectionKind = (s) => kindFromText(s.title || '') || kindFromText(s.subtitle || '');
+// pdfLine(section) -> (row, rowIndex) -> { key, label, detail, noun } for every
+// line that isn't a total. key is null when the line has nothing to identify
+// it (it can be edited, but can't have a PDF until it does). The returned
+// function's idLabel names the column(s) that identify a line, if any exist.
 function pdfLine(section) {
   const kind = pdfSectionKind(section);
   if (!kind) return null;
@@ -46,21 +51,27 @@ function pdfLine(section) {
   const iCo = at(/^co\s*#$/i), iName = at(/^change order$/i);
   const iInv = at(/^(invoice|inv\.?)\s*(#|no\.?|num(ber)?)?$/i);
   const cell = (r, i) => (i >= 0 && r.cells[i] != null ? String(r.cells[i]).trim() : '');
-  return (r) => {
+  const fn = (r, ri) => {
     if (r.total) return null;
     const scope = cell(r, iScope);
     let id, label;
     if (kind === 'invoice') {
       id = cell(r, iInv) || cell(r, iNo);
-      if (!id) return null;
-      label = [scope, `Invoice ${cell(r, iInv) || `#${cell(r, iNo)}`}`].filter(Boolean).join(' ');
+      label = id ? [scope, `Invoice ${cell(r, iInv) || `#${cell(r, iNo)}`}`].filter(Boolean).join(' ') : '';
     } else {
       id = cell(r, iCo) || cell(r, iName) || cell(r, iNo);
-      if (!id) return null;
-      label = [scope, cell(r, iCo) || (cell(r, iNo) && `#${cell(r, iNo)}`), cell(r, iName)].filter(Boolean).join(' ') || id;
+      label = id ? [scope, cell(r, iCo) || (cell(r, iNo) && `#${cell(r, iNo)}`), cell(r, iName)].filter(Boolean).join(' ') || id : '';
     }
-    return { key: `${section.title}|${scope}|${id}`.slice(0, 300), label, detail: cell(r, iDesc), noun };
+    return {
+      key: id ? `${section.title}|${scope}|${id}`.slice(0, 300) : null,
+      label: label || `${section.title} line ${ri + 1}`,
+      detail: cell(r, iDesc), noun,
+    };
   };
+  const named = (...idx) => idx.filter((i) => i >= 0).map((i) => `"${section.columns[i].label}"`);
+  const ids = kind === 'invoice' ? named(iInv, iNo) : named(iCo, iName, iNo);
+  fn.idLabel = ids.length ? ids.join(' or ') : null;
+  return fn;
 }
 
 // One table from the workbook, always shown in full with no sideways scrolling.
@@ -68,21 +79,24 @@ function pdfLine(section) {
 // tables use a more compact size); if it doesn't fit, e.g. on a phone or a
 // 16-column sheet on a laptop, each row becomes a card of label/value pairs.
 // The table stays laid out (hidden) so the check re-runs as the window resizes.
-function SectionTable({ section, pdfs, canEdit, onOpenLine }) {
+function SectionTable({ section, sectionIndex, pdfs, canEdit, onOpenLine }) {
   const { columns, rows } = section;
   const lineOf = onOpenLine ? pdfLine(section) : null;
-  // A line opens when it has a PDF, or for editors (to attach one).
-  const lineFor = (r) => {
-    const l = lineOf && lineOf(r);
+  // A line opens when it has a PDF, or for editors (to edit it or attach one).
+  const lineFor = (r, ri) => {
+    const l = lineOf && lineOf(r, ri);
     if (!l) return null;
-    const pdf = pdfs?.[l.key];
-    return pdf || canEdit ? { ...l, pdf } : null;
+    const pdf = (l.key && pdfs?.[l.key]) || undefined;
+    return pdf || canEdit ? { ...l, pdf, si: sectionIndex, ri } : null;
   };
+  // What clicking a line does: view its PDF; for editors, attach one, or just
+  // edit the line when it has no number yet (so it can't have a PDF).
+  const action = (l) => (l.pdf ? `View ${l.noun} PDF` : l.key ? 'Edit line or attach a PDF' : 'Edit line');
   const icon = (l) => (
     <button type="button" onClick={(e) => { e.stopPropagation(); onOpenLine(l); }}
-      aria-label={l.pdf ? `View PDF: ${l.label}` : `Attach PDF: ${l.label}`} title={l.pdf ? `View ${l.noun} PDF` : 'Attach a PDF'}
+      aria-label={`${action(l)}: ${l.label}`} title={action(l)}
       className={`inline-flex align-middle p-0.5 rounded ${l.pdf ? 'text-primary hover:bg-primary/10' : 'text-muted-foreground/60 hover:text-foreground'}`}>
-      {l.pdf ? <FileText className="w-4 h-4" aria-hidden="true" /> : <FilePlus2 className="w-4 h-4" aria-hidden="true" />}
+      {l.pdf ? <FileText className="w-4 h-4" aria-hidden="true" /> : l.key ? <FilePlus2 className="w-4 h-4" aria-hidden="true" /> : <Pencil className="w-4 h-4" aria-hidden="true" />}
     </button>
   );
   const wrapRef = useRef(null);
@@ -116,7 +130,7 @@ function SectionTable({ section, pdfs, canEdit, onOpenLine }) {
           </thead>
           <tbody>
             {rows.map((r, ri) => {
-              const l = lineFor(r);
+              const l = lineFor(r, ri);
               return (
                 <tr key={ri} onClick={l ? () => onOpenLine(l) : undefined}
                   className={`${r.total ? 'font-semibold bg-secondary' : 'even:bg-secondary/40'} ${l ? 'cursor-pointer hover:bg-primary/5' : ''}`}>
@@ -139,13 +153,13 @@ function SectionTable({ section, pdfs, canEdit, onOpenLine }) {
           {rows.map((r, ri) => {
             const items = filled(r);
             if (!items.length) return null;
-            const l = lineFor(r);
+            const l = lineFor(r, ri);
             return (
               <li key={ri} onClick={l ? () => onOpenLine(l) : undefined}
                 className={`rounded-xl border p-3 ${r.total ? 'border-primary/40 bg-secondary font-semibold' : 'border-border bg-card'} ${l ? 'cursor-pointer hover:border-primary/50' : ''}`}>
                 {l && (
                   <div className="mb-2 -mt-0.5 flex items-center gap-1 text-xs font-medium">
-                    {icon(l)}<span className={l.pdf ? 'text-primary' : 'text-muted-foreground'}>{l.pdf ? `View ${l.noun} PDF` : 'Attach a PDF'}</span>
+                    {icon(l)}<span className={l.pdf ? 'text-primary' : 'text-muted-foreground'}>{action(l)}</span>
                   </div>
                 )}
                 <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1 text-sm">
@@ -165,7 +179,7 @@ function SectionTable({ section, pdfs, canEdit, onOpenLine }) {
   );
 }
 
-function Sections({ sections, pdfs, canEdit, onOpenLine }) {
+function Sections({ sections, pdfs, canEdit, onOpenLine, onAddLine }) {
   const [tab, setTab] = useState(0);
   const i = Math.min(tab, sections.length - 1);
   const s = sections[i];
@@ -183,17 +197,24 @@ function Sections({ sections, pdfs, canEdit, onOpenLine }) {
         {s.subtitle && <h2 className="text-base font-semibold">{s.subtitle}</h2>}
         {onOpenLine && pdfSectionKind(s) && ((pdfs && Object.keys(pdfs).some((k) => k.startsWith(`${s.title}|`))) || canEdit) && (() => {
           const noun = PDF_KINDS[pdfSectionKind(s)].noun;
-          return <p className="text-xs text-muted-foreground">{canEdit ? `Click a line to view its ${noun} PDF, or to attach one.` : `Click a line with a document icon to view the ${noun} PDF.`}</p>;
+          return <p className="text-xs text-muted-foreground">{canEdit ? `Click a line to edit it, or to view or attach its ${noun} PDF.` : `Click a line with a document icon to view the ${noun} PDF.`}</p>;
         })()}
-        <SectionTable section={s} pdfs={pdfs} canEdit={canEdit} onOpenLine={onOpenLine} />
+        <SectionTable section={s} sectionIndex={i} pdfs={pdfs} canEdit={canEdit} onOpenLine={onOpenLine} />
+        {canEdit && onAddLine && pdfSectionKind(s) && (
+          <button type="button" onClick={() => onAddLine(i)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-border text-sm text-muted-foreground hover:text-foreground hover:bg-secondary">
+            <Plus className="w-4 h-4" aria-hidden="true" /> Add {PDF_KINDS[pdfSectionKind(s)].noun}
+          </button>
+        )}
       </section>
     </div>
   );
 }
 
-// Panel showing one line's PDF (a change order or an invoice). Editors can
-// attach, replace or remove it.
-function CoPdfPanel({ portal, line, onClose, onChanged }) {
+// Panel for one line of a change order or invoice tab: shows its PDF. Editors
+// can attach, replace or remove the PDF, edit or delete the line, and fill in
+// a new line (line.isNew) added with the tab's Add button.
+function CoPdfPanel({ portal, line, section, onClose, onChanged, onSaveLine, onDeleteLine }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -228,6 +249,15 @@ function CoPdfPanel({ portal, line, onClose, onChanged }) {
     try { await base44.portal.deleteCoPdf(portal.id, pdf.id); toast.success('PDF removed'); onChanged(line, null); }
     catch (err) { toast.error(err.message || 'Couldn\'t remove the PDF'); }
   };
+  const [editing, setEditing] = useState(false);
+  useEffect(() => { setEditing(!!line?.edit); }, [line]);
+  const deleteLine = async () => {
+    if (!confirm(`Delete ${line.label}?${pdf ? ' Its PDF will be removed too.' : ''} Customers will no longer see it.`)) return;
+    try { await onDeleteLine(line); toast.success('Line deleted'); }
+    catch (err) { if (!err.shown) toast.error(err.message || 'Couldn\'t delete the line'); }
+  };
+  const idLabel = section ? pdfLine(section)?.idLabel : null;
+  const btn = 'flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm hover:bg-secondary disabled:opacity-50';
   return (
     <Sheet open={!!line} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent side="right" className="w-full sm:max-w-4xl overflow-y-auto p-4 sm:p-6">
@@ -235,25 +265,39 @@ function CoPdfPanel({ portal, line, onClose, onChanged }) {
         <SheetDescription className={line?.detail ? 'line-clamp-3' : 'sr-only'}>{line?.detail || `${line?.noun === 'invoice' ? 'Invoice' : 'Change order'} PDF`}</SheetDescription>
         {line && (
           <div className="mt-4 space-y-3">
-            <div className="flex items-center gap-2 flex-wrap">
-              {pdf && <button type="button" onClick={download} disabled={!data} className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm hover:bg-secondary disabled:opacity-50"><Download className="w-4 h-4" aria-hidden="true" /> Download</button>}
-              {portal.can_edit && (
-                <>
-                  <input ref={inputRef} type="file" accept=".pdf,application/pdf" onChange={upload} className="hidden" />
-                  <button type="button" onClick={() => inputRef.current?.click()} disabled={busy}
-                    className={pdf ? 'flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm hover:bg-secondary disabled:opacity-50' : 'flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50'}>
-                    {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Upload className="w-4 h-4" aria-hidden="true" />} {pdf ? 'Replace PDF' : 'Attach PDF'}
-                  </button>
-                  {pdf && <button type="button" onClick={remove} className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm text-destructive hover:bg-secondary"><Trash2 className="w-4 h-4" aria-hidden="true" /> Remove</button>}
-                </>
-              )}
-              {pdf && <span className="text-xs text-muted-foreground">{pdf.name} · added {fmtDate(pdf.uploaded_date)}</span>}
-            </div>
-            {!pdf ? (
+            {!line.isNew && (
+              <div className="flex items-center gap-2 flex-wrap">
+                {pdf && <button type="button" onClick={download} disabled={!data} className={btn}><Download className="w-4 h-4" aria-hidden="true" /> Download</button>}
+                {portal.can_edit && line.key && (
+                  <>
+                    <input ref={inputRef} type="file" accept=".pdf,application/pdf" onChange={upload} className="hidden" />
+                    <button type="button" onClick={() => inputRef.current?.click()} disabled={busy}
+                      className={pdf || editing ? btn : 'flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50'}>
+                      {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Upload className="w-4 h-4" aria-hidden="true" />} {pdf ? 'Replace PDF' : 'Attach PDF'}
+                    </button>
+                    {pdf && <button type="button" onClick={remove} className={`${btn} text-destructive`}><Trash2 className="w-4 h-4" aria-hidden="true" /> Remove PDF</button>}
+                  </>
+                )}
+                {portal.can_edit && section && !editing && (
+                  <button type="button" onClick={() => setEditing(true)} className={btn}><Pencil className="w-4 h-4" aria-hidden="true" /> Edit line</button>
+                )}
+                {pdf && <span className="text-xs text-muted-foreground">{pdf.name} · added {fmtDate(pdf.uploaded_date)}</span>}
+              </div>
+            )}
+            {portal.can_edit && section && editing && (
+              <LineForm key={`${line.si}-${line.ri}-${!!line.isNew}`} section={section} noun={line.noun}
+                cells={line.isNew ? null : section.rows[line.ri]?.cells} isNew={!!line.isNew}
+                onSave={(cells) => onSaveLine(line, cells)}
+                onCancel={() => (line.isNew ? onClose() : setEditing(false))}
+                onDelete={deleteLine} />
+            )}
+            {line.isNew ? null : !line.key ? (
+              portal.can_edit && <p className="text-sm text-muted-foreground">{idLabel ? `Fill in ${idLabel} to attach a PDF to this line.` : 'This tab has no number column to identify lines, so its lines can\'t have PDFs.'}</p>
+            ) : !pdf ? (!editing && (
               <div className="text-center py-14 rounded-2xl border border-dashed border-border text-sm text-muted-foreground">
                 No PDF attached to this {line.noun || 'change order'} yet.{portal.can_edit ? ' Attach one and customers will see it when they click this line.' : ''}
               </div>
-            ) : error ? <p className="text-sm text-destructive py-8 text-center">{error}</p>
+            )) : error ? <p className="text-sm text-destructive py-8 text-center">{error}</p>
               : !data ? <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin" /> Loading…</div>
                 : <PdfViewer data={data} title={pdf.name} />}
           </div>
@@ -263,11 +307,74 @@ function CoPdfPanel({ portal, line, onClose, onChanged }) {
   );
 }
 
+// Editors: one field per column of the line, typed by the column's kind.
+// Money and number fields accept what people type or paste ($1,250.00, or
+// (1,250.00) for a credit); a date column uses a date picker unless the
+// workbook put text there (e.g. "TBD"), which stays a text field.
+function LineForm({ section, noun, cells, isNew, onSave, onCancel, onDelete }) {
+  const { columns } = section;
+  const [values, setValues] = useState(() => columns.map((c, ci) => toInput(cells?.[ci], c.kind)));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const isLong = (c, ci) => c.kind === 'text'
+    && (/description|notes?|comments?|scope of work/i.test(c.label || '') || section.rows.some((r) => String(r.cells[ci] ?? '').length > 60));
+  const submit = async (e) => {
+    e.preventDefault();
+    const out = [], bad = [];
+    columns.forEach((c, ci) => {
+      const r = fromInput(values[ci], c.kind);
+      if (r.error) bad.push(`${c.label || `Column ${ci + 1}`} ${r.error}`);
+      out.push(r.value ?? null);
+    });
+    if (bad.length) { setError(`${bad.join('. ')}.`); return; }
+    if (out.every((v) => v == null)) { setError('Fill in at least one field.'); return; }
+    setBusy(true); setError('');
+    try { await onSave(out); } catch (err) { setError(err.message || 'Couldn\'t save'); }
+    setBusy(false);
+  };
+  const field = 'w-full mt-1 px-3 py-2 rounded-lg border border-border bg-background text-sm outline-none focus:border-primary';
+  return (
+    <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-4 space-y-3">
+      <h3 className="text-sm font-semibold">{isNew ? `New ${noun}` : 'Edit line'}</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {columns.map((c, ci) => {
+          const fid = `line-field-${ci}`;
+          const v = values[ci];
+          const set = (e) => { const x = e.target.value; setValues((all) => all.map((y, k) => (k === ci ? x : y))); };
+          const long = isLong(c, ci);
+          return (
+            <div key={ci} className={long ? 'sm:col-span-2' : ''}>
+              <label htmlFor={fid} className="text-xs font-medium">{c.label || `Column ${ci + 1}`}{c.kind === 'percent' ? ' (%)' : ''}</label>
+              {long ? <textarea id={fid} rows={3} value={v} onChange={set} className={field} />
+                : c.kind === 'date' && (v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v)) ? <input id={fid} type="date" value={v} onChange={set} className={field} />
+                  : alignRight(c.kind) ? <input id={fid} type="text" inputMode="decimal" value={v} onChange={set} placeholder={c.kind === 'currency' ? '$0.00' : ''} className={`${field} text-right tabular-nums`} />
+                    : <input id={fid} type="text" value={v} onChange={set} className={field} />}
+            </div>
+          );
+        })}
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <div className="flex items-center gap-2 flex-wrap">
+        <button type="submit" disabled={busy} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50">
+          {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} {isNew ? `Add ${noun}` : 'Save line'}
+        </button>
+        <button type="button" onClick={onCancel} className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-secondary">Cancel</button>
+        {!isNew && <button type="button" onClick={onDelete} className="ml-auto flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm text-destructive hover:bg-secondary"><Trash2 className="w-4 h-4" aria-hidden="true" /> Delete line</button>}
+      </div>
+      <p className="text-xs text-muted-foreground">Customers see changes as soon as they're saved. Totals update to match. Uploading a newer workbook replaces lines edited here.</p>
+    </form>
+  );
+}
+
 // Editors: replace the portal's content with a newer copy of the workbook.
 function WorkbookUpload({ portal, onSaved }) {
   const inputRef = useRef(null);
   const [preview, setPreview] = useState(null); // { file, sections }
   const [busy, setBusy] = useState(false);
+  // Lines edited or added in the portal, which a new workbook replaces.
+  const editedBy = portal.sections.map((s) => [s.title, s.rows.filter((r) => r.edited).length]).filter(([, n]) => n);
+  const edited = editedBy.reduce((n, [, k]) => n + k, 0);
+  const editedTabs = editedBy.map(([t, n]) => `${t}: ${n}`).join(', ');
   const pick = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -310,6 +417,11 @@ function WorkbookUpload({ portal, onSaved }) {
       {preview && (
         <div className="rounded-xl border border-primary/50 bg-primary/5 p-3 space-y-3">
           <p className="text-sm"><span className="font-semibold">{preview.file}</span>: {preview.sections.length} tab{preview.sections.length === 1 ? '' : 's'} — {preview.sections.map((s) => `${s.title} (${s.rows.length} rows)`).join(', ')}. Check the preview below, then publish.</p>
+          {edited > 0 && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {edited} line{edited === 1 ? ' was' : 's were'} edited or added in the portal ({editedTabs}). Publishing replaces {edited === 1 ? 'it' : 'them'} with the workbook. Attached PDFs stay with lines whose number is also in the workbook.
+            </p>
+          )}
           <Sections sections={preview.sections} />
           <div className="flex gap-2 justify-end">
             <button type="button" onClick={() => setPreview(null)} className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-secondary">Cancel</button>
@@ -451,7 +563,62 @@ export default function Portal() {
   useEffect(() => { if (user) { load(); loadPdfs(); } }, [user, load, loadPdfs]);
   const pdfChanged = (l, saved) => {
     setPdfs((m) => { const n = { ...m }; if (saved) n[l.key] = saved; else delete n[l.key]; return n; });
-    setLine({ ...l, pdf: saved || undefined });
+    setLine({ ...l, pdf: saved || undefined, edit: false });
+  };
+  // Editors open a line with no PDF straight into its form.
+  const openLine = (l) => setLine({ ...l, edit: !!portal?.can_edit && !l.pdf });
+  const addLine = (si) => {
+    const noun = PDF_KINDS[pdfSectionKind(portal.sections[si])].noun;
+    setLine({ isNew: true, edit: true, si, ri: null, key: null, label: `New ${noun}`, noun });
+  };
+
+  // Save the portal with one tab changed. Refused if the portal changed since
+  // it was loaded (another editor, or a newer workbook): reload and say so.
+  const saveSections = async (sections) => {
+    try {
+      const saved = await base44.portal.update(portal.id, { sections, base_updated_date: portal.updated_date });
+      setPortal((p) => ({ ...p, ...saved }));
+    } catch (err) {
+      if (err.status === 409) { toast.error(err.message); setLine(null); load(); loadPdfs(); err.shown = true; }
+      throw err;
+    }
+  };
+  const saveLine = async (l, cells) => {
+    const s0 = portal.sections[l.si];
+    const lineOf = pdfLine(s0);
+    const probe = lineOf({ cells, total: false }, l.isNew ? s0.rows.length : l.ri);
+    if (lineOf.idLabel && !probe.key) throw new Error(`Fill in ${lineOf.idLabel}.`);
+    if (probe.key && s0.rows.some((r, ri) => ri !== l.ri && lineOf(r, ri)?.key === probe.key)) throw new Error(`Another line is already ${probe.label}.`);
+    let at = l.ri;
+    const s1 = editSection(s0, (rows) => {
+      const row = { cells, total: false, edited: true };
+      if (l.isNew) { at = newLineIndex(rows); rows.splice(at, 0, row); } else rows[at] = row;
+    });
+    await saveSections(portal.sections.map((s, k) => (k === l.si ? s1 : s)));
+    // Keep the line's PDF with it when its number changes.
+    let pdf = l.pdf;
+    if (pdf && probe.key !== l.key) {
+      try {
+        pdf = await base44.portal.moveCoPdf(portal.id, pdf.id, probe.key);
+        setPdfs((m) => { const n = { ...m }; delete n[l.key]; n[probe.key] = pdf; return n; });
+      } catch (err) {
+        toast.error(`Line saved, but its PDF stayed with the old number: ${err.message || 'couldn\'t move it'}`);
+        pdf = undefined;
+        loadPdfs();
+      }
+    }
+    toast.success(l.isNew ? `${probe.label} added` : 'Line saved');
+    setLine({ ...lineOf(s1.rows[at], at), si: l.si, ri: at, pdf: pdf || (probe.key && pdfs[probe.key]) || undefined, edit: false });
+  };
+  const deleteLine = async (l) => {
+    const s0 = portal.sections[l.si];
+    const s1 = editSection(s0, (rows) => { rows.splice(l.ri, 1); });
+    await saveSections(portal.sections.map((s, k) => (k === l.si ? s1 : s)));
+    setLine(null);
+    if (l.pdf) {
+      try { await base44.portal.deleteCoPdf(portal.id, l.pdf.id); } catch { /* left over; harmless */ }
+      setPdfs((m) => { const n = { ...m }; delete n[l.key]; return n; });
+    }
   };
 
   if (isLoadingAuth) return null;
@@ -495,13 +662,14 @@ export default function Portal() {
               {portal.can_edit && <PortalSettings portal={portal} isAdmin={portal.can_manage_logins} onSaved={load} />}
             </div>
             {portal.can_edit && <WorkbookUpload portal={portal} onSaved={load} />}
-            {portal.sections.length ? <Sections sections={portal.sections} pdfs={pdfs} canEdit={portal.can_edit} onOpenLine={setLine} /> : (
+            {portal.sections.length ? <Sections sections={portal.sections} pdfs={pdfs} canEdit={portal.can_edit} onOpenLine={openLine} onAddLine={addLine} /> : (
               <div className="text-center py-14 rounded-2xl border border-dashed border-border text-sm text-muted-foreground">
                 {portal.can_edit ? 'Upload the project workbook above to fill this portal.' : 'Project information will appear here soon.'}
               </div>
             )}
             {portal.can_manage_logins && <CustomerLogins portal={portal} />}
-            <CoPdfPanel portal={portal} line={line} onClose={() => setLine(null)} onChanged={pdfChanged} />
+            <CoPdfPanel portal={portal} line={line} section={line ? portal.sections[line.si] : null}
+              onClose={() => setLine(null)} onChanged={pdfChanged} onSaveLine={saveLine} onDeleteLine={deleteLine} />
           </>
         )}
       </main>

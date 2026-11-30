@@ -154,6 +154,7 @@ const portal = {
     return request('POST', `/portal/${id}/co-pdfs`, { body: fd, isForm: true });
   },
   deleteCoPdf: (id, pdfId) => request('DELETE', `/portal/${id}/co-pdfs/${pdfId}`),
+  moveCoPdf: (id, pdfId, rowKey) => request('PATCH', `/portal/${id}/co-pdfs/${pdfId}`, { body: { row_key: rowKey } }),
   // The PDF's bytes (sent with the sign-in token, so it can't be a plain link).
   fetchCoPdf: async (id, pdfId) => {
     const token = getToken();

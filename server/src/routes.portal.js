@@ -39,7 +39,9 @@ function rowToPortal(row) {
 const getPortal = (pid) => rowToPortal(db.prepare('SELECT * FROM portals WHERE id = ?').get(pid));
 
 // Validate uploaded portal content: a list of tables built from a workbook.
-// Shape: [{ title, subtitle, columns: [{ label, kind }], rows: [{ cells: [..], total }] }]
+// Shape: [{ title, subtitle, columns: [{ label, kind }], rows: [{ cells: [..], total, edited? }] }]
+// edited marks a line changed or added in the portal (not from the workbook),
+// so the next workbook upload can warn that it will be replaced.
 const KINDS = new Set(['text', 'number', 'currency', 'percent', 'date']);
 function cleanSections(input) {
   if (!Array.isArray(input) || input.length > 20) return null;
@@ -57,7 +59,7 @@ function cleanSections(input) {
       const cells = r.cells.map((v) => (v == null ? null
         : typeof v === 'number' ? (Number.isFinite(v) ? v : null)
         : String(v).slice(0, 2000)));
-      rows.push({ cells, total: !!r.total });
+      rows.push(r.edited ? { cells, total: !!r.total, edited: true } : { cells, total: !!r.total });
     }
     out.push({ title: String(s.title ?? '').slice(0, 200), subtitle: String(s.subtitle ?? '').slice(0, 300), columns, rows });
   }
@@ -103,12 +105,18 @@ router.post('/', (req, res) => {
   res.json(getPortal(row.id));
 });
 
-// PUT /api/portal/:id { name?, customer?, sections?, source_file? }  (edit access)
+// PUT /api/portal/:id { name?, customer?, sections?, source_file?, base_updated_date? }  (edit access)
+// base_updated_date: the updated_date the editor's copy was loaded at. When
+// sent, the save is refused (409) if the portal changed since, so a line edit
+// can't silently undo someone else's edit or a newer workbook.
 router.put('/:id', (req, res) => {
   const p = getPortal(req.params.id);
   if (!p || isCustomer(req.user) || !internalLevel(req.user, 'read')) return res.status(404).json({ error: 'Portal not found' });
   if (!internalLevel(req.user, 'edit')) return res.status(403).json({ error: 'You have read-only access to the Customer Portal' });
   const b = req.body || {};
+  if (b.base_updated_date && b.base_updated_date !== p.updated_date) {
+    return res.status(409).json({ error: 'Someone else updated this portal since you opened it. It has been reloaded; make your change again.' });
+  }
   let sections = p.sections;
   if (b.sections !== undefined) {
     sections = cleanSections(b.sections);
@@ -204,6 +212,23 @@ router.post('/:id/co-pdfs', (req, res, next) => { if (editorFor(req, res)) next(
     if (old) removePdfFile(req.params.id, old.stored_file);
     res.json(pdfRow(row));
   });
+
+// PATCH /api/portal/:id/co-pdfs/:pdfId { row_key }  (edit access)
+// Moves a PDF to another line, e.g. when a line's invoice or CO number is edited.
+router.patch('/:id/co-pdfs/:pdfId', (req, res) => {
+  const p = editorFor(req, res); if (!p) return;
+  const d = db.prepare('SELECT * FROM portal_co_pdfs WHERE id = ? AND portal_id = ?').get(req.params.pdfId, p.id);
+  if (!d) return res.status(404).json({ error: 'PDF not found' });
+  const rowKey = String(req.body?.row_key || '').trim().slice(0, 300);
+  if (!rowKey) return res.status(400).json({ error: 'Missing line' });
+  if (rowKey !== d.row_key) {
+    if (db.prepare('SELECT id FROM portal_co_pdfs WHERE portal_id = ? AND row_key = ?').get(p.id, rowKey)) {
+      return res.status(409).json({ error: 'That line already has a PDF' });
+    }
+    db.prepare('UPDATE portal_co_pdfs SET row_key = ? WHERE id = ?').run(rowKey, d.id);
+  }
+  res.json(pdfRow({ ...d, row_key: rowKey }));
+});
 
 // DELETE /api/portal/:id/co-pdfs/:pdfId  (edit access)
 router.delete('/:id/co-pdfs/:pdfId', (req, res) => {
