@@ -155,6 +155,10 @@ const portal = {
   },
   deleteCoPdf: (id, pdfId) => request('DELETE', `/portal/${id}/co-pdfs/${pdfId}`),
   moveCoPdf: (id, pdfId, rowKey) => request('PATCH', `/portal/${id}/co-pdfs/${pdfId}`, { body: { row_key: rowKey } }),
+  listApprovals: (id) => request('GET', `/portal/${id}/approvals`),
+  approveLine: (id, rowKey) => request('POST', `/portal/${id}/approvals`, { body: { row_key: rowKey } }),
+  moveApproval: (id, approvalId, rowKey) => request('PATCH', `/portal/${id}/approvals/${approvalId}`, { body: { row_key: rowKey } }),
+  unapproveLine: (id, approvalId) => request('DELETE', `/portal/${id}/approvals/${approvalId}`),
   // The PDF's bytes (sent with the sign-in token, so it can't be a plain link).
   fetchCoPdf: async (id, pdfId) => {
     const token = getToken();

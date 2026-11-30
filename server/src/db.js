@@ -333,6 +333,20 @@ db.exec(`
     UNIQUE (portal_id, row_key)
   );
 `);
+// Customer Portal: approvals of Pending CO and invoice lines, by anyone who
+// can see the portal (customers included). Same row_key as portal_co_pdfs, so
+// an approval survives workbook re-uploads.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS portal_line_approvals (
+    id TEXT PRIMARY KEY,
+    portal_id TEXT NOT NULL,
+    row_key TEXT NOT NULL,
+    approved_by TEXT NOT NULL,     -- user id
+    approved_name TEXT,            -- name (or email) shown on the line
+    approved_date TEXT NOT NULL,
+    UNIQUE (portal_id, row_key)
+  );
+`);
 ensureColumn('highlights', 'updated_by', 'TEXT');
 ensureColumn('highlights', 'pages', "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn('highlights', 'project', 'TEXT');

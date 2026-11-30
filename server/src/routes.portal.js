@@ -138,6 +138,7 @@ router.delete('/:id', (req, res) => {
   db.transaction(() => {
     for (const u of db.prepare("SELECT id, email FROM users WHERE role = 'customer' AND portal_id = ?").all(p.id)) removeLogin(u, req.user.email);
     db.prepare('DELETE FROM portal_co_pdfs WHERE portal_id = ?').run(p.id);
+    db.prepare('DELETE FROM portal_line_approvals WHERE portal_id = ?').run(p.id);
     db.prepare('DELETE FROM portals WHERE id = ?').run(p.id);
   })();
   try { fs.rmSync(pdfDir(p.id), { recursive: true, force: true }); } catch { /* ignore */ }
@@ -212,6 +213,73 @@ router.post('/:id/co-pdfs', (req, res, next) => { if (editorFor(req, res)) next(
     if (old) removePdfFile(req.params.id, old.stored_file);
     res.json(pdfRow(row));
   });
+
+// ===== Line approvals (Pending COs and invoices) =====
+// Anyone who can see the portal, customers included, can approve a line; it
+// shows green with who approved it and when. The approver or an internal
+// editor can undo it. Keyed by the same row_key as the PDFs.
+// Must match pdfSectionKind / approvable in client/src/pages/Portal.jsx.
+const kindFromText = (t) => (/invoic/i.test(t) ? 'invoice' : /\bCOs?\b|change order/i.test(t) ? 'co' : null);
+function approvableKey(p, rowKey) {
+  const title = rowKey.split('|')[0];
+  const s = p.sections.find((x) => x.title === title);
+  if (!s) return false;
+  const kind = kindFromText(s.title || '') || kindFromText(s.subtitle || '');
+  return kind === 'invoice' || (kind === 'co' && /pending/i.test(`${s.title} ${s.subtitle || ''}`));
+}
+const approvalRow = (a) => ({ id: a.id, row_key: a.row_key, approved_by: a.approved_by, approved_name: a.approved_name, approved_date: a.approved_date });
+
+// GET /api/portal/:id/approvals -> which lines are approved
+router.get('/:id/approvals', (req, res) => {
+  const p = getPortal(req.params.id);
+  if (!canView(req.user, p)) return res.status(404).json({ error: 'Portal not found' });
+  res.json(db.prepare('SELECT * FROM portal_line_approvals WHERE portal_id = ?').all(p.id).map(approvalRow));
+});
+
+// POST /api/portal/:id/approvals { row_key }  (anyone who can see the portal)
+router.post('/:id/approvals', (req, res) => {
+  const p = getPortal(req.params.id);
+  if (!canView(req.user, p)) return res.status(404).json({ error: 'Portal not found' });
+  const rowKey = String(req.body?.row_key || '').trim().slice(0, 300);
+  if (!rowKey || !approvableKey(p, rowKey)) return res.status(400).json({ error: 'That line can\'t be approved' });
+  const existing = db.prepare('SELECT * FROM portal_line_approvals WHERE portal_id = ? AND row_key = ?').get(p.id, rowKey);
+  if (existing) return res.json(approvalRow(existing)); // already approved
+  const row = {
+    id: id(), portal_id: p.id, row_key: rowKey, approved_by: req.user.id,
+    approved_name: String(req.user.full_name || req.user.email || '').slice(0, 200), approved_date: now(),
+  };
+  db.prepare(`INSERT INTO portal_line_approvals (id, portal_id, row_key, approved_by, approved_name, approved_date)
+    VALUES (@id, @portal_id, @row_key, @approved_by, @approved_name, @approved_date)`).run(row);
+  res.json(approvalRow(row));
+});
+
+// PATCH /api/portal/:id/approvals/:approvalId { row_key }  (edit access)
+// Moves an approval with its line when the line's number is edited.
+router.patch('/:id/approvals/:approvalId', (req, res) => {
+  const p = editorFor(req, res); if (!p) return;
+  const a = db.prepare('SELECT * FROM portal_line_approvals WHERE id = ? AND portal_id = ?').get(req.params.approvalId, p.id);
+  if (!a) return res.status(404).json({ error: 'Approval not found' });
+  const rowKey = String(req.body?.row_key || '').trim().slice(0, 300);
+  if (!rowKey) return res.status(400).json({ error: 'Missing line' });
+  if (rowKey !== a.row_key) {
+    if (db.prepare('SELECT id FROM portal_line_approvals WHERE portal_id = ? AND row_key = ?').get(p.id, rowKey)) {
+      return res.status(409).json({ error: 'That line is already approved' });
+    }
+    db.prepare('UPDATE portal_line_approvals SET row_key = ? WHERE id = ?').run(rowKey, a.id);
+  }
+  res.json(approvalRow({ ...a, row_key: rowKey }));
+});
+
+// DELETE /api/portal/:id/approvals/:approvalId  (the approver, or an internal editor)
+router.delete('/:id/approvals/:approvalId', (req, res) => {
+  const p = getPortal(req.params.id);
+  if (!canView(req.user, p)) return res.status(404).json({ error: 'Portal not found' });
+  const a = db.prepare('SELECT * FROM portal_line_approvals WHERE id = ? AND portal_id = ?').get(req.params.approvalId, p.id);
+  if (!a) return res.status(404).json({ error: 'Approval not found' });
+  if (a.approved_by !== req.user.id && !internalLevel(req.user, 'edit')) return res.status(403).json({ error: 'Only the person who approved this line can undo it' });
+  db.prepare('DELETE FROM portal_line_approvals WHERE id = ?').run(a.id);
+  res.json({ ok: true });
+});
 
 // PATCH /api/portal/:id/co-pdfs/:pdfId { row_key }  (edit access)
 // Moves a PDF to another line, e.g. when a line's invoice or CO number is edited.

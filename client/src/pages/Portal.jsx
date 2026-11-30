@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Building2, FileSpreadsheet, Loader2, LogOut, KeyRound, UserX, UserPlus, Copy, Pencil, Trash2, FileText, FilePlus2, Download, Upload, Plus } from 'lucide-react';
+import { ArrowLeft, Building2, FileSpreadsheet, Loader2, LogOut, KeyRound, UserX, UserPlus, Copy, Pencil, Trash2, FileText, FilePlus2, Download, Upload, Plus, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
@@ -38,6 +38,15 @@ const PDF_KINDS = {
 };
 const kindFromText = (t) => (/invoic/i.test(t) ? 'invoice' : /\bCOs?\b|change order/i.test(t) ? 'co' : null);
 const pdfSectionKind = (s) => kindFromText(s.title || '') || kindFromText(s.subtitle || '');
+// Lines anyone with a portal login can approve: invoices and Pending COs (not
+// Approved COs). Must match approvableKey in server/src/routes.portal.js.
+const approvable = (s) => {
+  const k = pdfSectionKind(s);
+  return k === 'invoice' || (k === 'co' && /pending/i.test(`${s.title} ${s.subtitle || ''}`));
+};
+const approvedText = (a) => `Approved by ${a.approved_name || 'a portal user'} on ${fmtDate(a.approved_date)}`;
+// Columns whose edits don't undo an approval (notes, not what was approved).
+const isNoteColumn = (c) => /status|notes?|comments?/i.test(c.label || '');
 // pdfLine(section) -> (row, rowIndex) -> { key, label, detail, noun } for every
 // line that isn't a total. key is null when the line has nothing to identify
 // it (it can be edited, but can't have a PDF until it does). The returned
@@ -79,19 +88,31 @@ function pdfLine(section) {
 // tables use a more compact size); if it doesn't fit, e.g. on a phone or a
 // 16-column sheet on a laptop, each row becomes a card of label/value pairs.
 // The table stays laid out (hidden) so the check re-runs as the window resizes.
-function SectionTable({ section, sectionIndex, pdfs, canEdit, onOpenLine }) {
+function SectionTable({ section, sectionIndex, pdfs, approvals, canEdit, onOpenLine }) {
   const { columns, rows } = section;
   const lineOf = onOpenLine ? pdfLine(section) : null;
-  // A line opens when it has a PDF, or for editors (to edit it or attach one).
+  const canApprove = approvable(section);
+  // A line opens when it has a PDF, when it can be approved, or for editors
+  // (to edit it or attach a PDF).
   const lineFor = (r, ri) => {
     const l = lineOf && lineOf(r, ri);
     if (!l) return null;
     const pdf = (l.key && pdfs?.[l.key]) || undefined;
-    return pdf || canEdit ? { ...l, pdf, si: sectionIndex, ri } : null;
+    const approval = (l.key && approvals?.[l.key]) || undefined;
+    const can = canApprove && !!l.key;
+    return pdf || canEdit || can ? { ...l, pdf, approval, canApprove: can, si: sectionIndex, ri } : null;
   };
   // What clicking a line does: view its PDF; for editors, attach one, or just
-  // edit the line when it has no number yet (so it can't have a PDF).
-  const action = (l) => (l.pdf ? `View ${l.noun} PDF` : l.key ? 'Edit line or attach a PDF' : 'Edit line');
+  // edit the line when it has no number yet (so it can't have a PDF); for
+  // customers on a line without a PDF, approve it.
+  const action = (l) => (l.pdf ? `View ${l.noun} PDF`
+    : canEdit ? (l.key ? 'Edit line or attach a PDF' : 'Edit line')
+      : l.approval ? 'View approval' : `Review and approve this ${l.noun}`);
+  const approvedMark = (l) => (
+    <span className="inline-flex align-middle text-emerald-600" title={approvedText(l.approval)}>
+      <CheckCircle2 className="w-4 h-4" aria-hidden="true" /><span className="sr-only">{approvedText(l.approval)}</span>
+    </span>
+  );
   const icon = (l) => (
     <button type="button" onClick={(e) => { e.stopPropagation(); onOpenLine(l); }}
       aria-label={`${action(l)}: ${l.label}`} title={action(l)}
@@ -133,11 +154,11 @@ function SectionTable({ section, sectionIndex, pdfs, canEdit, onOpenLine }) {
               const l = lineFor(r, ri);
               return (
                 <tr key={ri} onClick={l ? () => onOpenLine(l) : undefined}
-                  className={`${r.total ? 'font-semibold bg-secondary' : 'even:bg-secondary/40'} ${l ? 'cursor-pointer hover:bg-primary/5' : ''}`}>
+                  className={`${r.total ? 'font-semibold bg-secondary' : l?.approval ? 'bg-emerald-100 dark:bg-emerald-950/50' : 'even:bg-secondary/40'} ${l ? (l.approval ? 'cursor-pointer hover:bg-emerald-200/70 dark:hover:bg-emerald-900/50' : 'cursor-pointer hover:bg-primary/5') : ''}`}>
                   {columns.map((c, ci) => (
                     <td key={ci} className={`${pad} py-1.5 border-b border-border/70 align-top break-words ${alignRight(c.kind) ? 'text-right whitespace-nowrap' : 'text-left whitespace-pre-line'}`}>
                       {ci === 0 && l
-                        ? <span className="inline-flex items-center gap-0.5 whitespace-nowrap">{icon(l)}{formatCell(r.cells[ci], c.kind)}</span>
+                        ? <span className="inline-flex items-center gap-0.5 whitespace-nowrap">{(l.pdf || canEdit) && icon(l)}{l.approval && approvedMark(l)}{formatCell(r.cells[ci], c.kind)}</span>
                         : formatCell(r.cells[ci], c.kind)}
                     </td>
                   ))}
@@ -156,10 +177,11 @@ function SectionTable({ section, sectionIndex, pdfs, canEdit, onOpenLine }) {
             const l = lineFor(r, ri);
             return (
               <li key={ri} onClick={l ? () => onOpenLine(l) : undefined}
-                className={`rounded-xl border p-3 ${r.total ? 'border-primary/40 bg-secondary font-semibold' : 'border-border bg-card'} ${l ? 'cursor-pointer hover:border-primary/50' : ''}`}>
+                className={`rounded-xl border p-3 ${r.total ? 'border-primary/40 bg-secondary font-semibold' : l?.approval ? 'border-emerald-500/60 bg-emerald-50 dark:bg-emerald-950/40' : 'border-border bg-card'} ${l ? 'cursor-pointer hover:border-primary/50' : ''}`}>
                 {l && (
-                  <div className="mb-2 -mt-0.5 flex items-center gap-1 text-xs font-medium">
-                    {icon(l)}<span className={l.pdf ? 'text-primary' : 'text-muted-foreground'}>{action(l)}</span>
+                  <div className="mb-2 -mt-0.5 flex items-center gap-1 text-xs font-medium flex-wrap">
+                    {(l.pdf || canEdit) && icon(l)}<span className={l.pdf ? 'text-primary' : 'text-muted-foreground'}>{action(l)}</span>
+                    {l.approval && <span className="basis-full flex items-center gap-1 text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {approvedText(l.approval)}</span>}
                   </div>
                 )}
                 <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1 text-sm">
@@ -179,7 +201,7 @@ function SectionTable({ section, sectionIndex, pdfs, canEdit, onOpenLine }) {
   );
 }
 
-function Sections({ sections, pdfs, canEdit, onOpenLine, onAddLine }) {
+function Sections({ sections, pdfs, approvals, canEdit, onOpenLine, onAddLine }) {
   const [tab, setTab] = useState(0);
   const i = Math.min(tab, sections.length - 1);
   const s = sections[i];
@@ -195,11 +217,17 @@ function Sections({ sections, pdfs, canEdit, onOpenLine, onAddLine }) {
       </div>
       <section role="tabpanel" id={`portal-panel-${i}`} aria-labelledby={`portal-tab-${i}`} className="space-y-2">
         {s.subtitle && <h2 className="text-base font-semibold">{s.subtitle}</h2>}
-        {onOpenLine && pdfSectionKind(s) && ((pdfs && Object.keys(pdfs).some((k) => k.startsWith(`${s.title}|`))) || canEdit) && (() => {
+        {onOpenLine && pdfSectionKind(s) && ((pdfs && Object.keys(pdfs).some((k) => k.startsWith(`${s.title}|`))) || canEdit || approvable(s)) && (() => {
           const noun = PDF_KINDS[pdfSectionKind(s)].noun;
-          return <p className="text-xs text-muted-foreground">{canEdit ? `Click a line to edit it, or to view or attach its ${noun} PDF.` : `Click a line with a document icon to view the ${noun} PDF.`}</p>;
+          return (
+            <p className="text-xs text-muted-foreground">
+              {canEdit ? `Click a line to edit it, or to view or attach its ${noun} PDF.`
+                : approvable(s) ? `Click a line to review and approve the ${noun}, or to view its PDF (document icon). Approved lines are green.`
+                  : `Click a line with a document icon to view the ${noun} PDF.`}
+            </p>
+          );
         })()}
-        <SectionTable section={s} sectionIndex={i} pdfs={pdfs} canEdit={canEdit} onOpenLine={onOpenLine} />
+        <SectionTable section={s} sectionIndex={i} pdfs={pdfs} approvals={approvals} canEdit={canEdit} onOpenLine={onOpenLine} />
         {canEdit && onAddLine && pdfSectionKind(s) && (
           <button type="button" onClick={() => onAddLine(i)}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-border text-sm text-muted-foreground hover:text-foreground hover:bg-secondary">
@@ -214,7 +242,7 @@ function Sections({ sections, pdfs, canEdit, onOpenLine, onAddLine }) {
 // Panel for one line of a change order or invoice tab: shows its PDF. Editors
 // can attach, replace or remove the PDF, edit or delete the line, and fill in
 // a new line (line.isNew) added with the tab's Add button.
-function CoPdfPanel({ portal, line, section, onClose, onChanged, onSaveLine, onDeleteLine }) {
+function CoPdfPanel({ portal, line, section, userId, onClose, onChanged, onSaveLine, onDeleteLine, onApprove, onUnapprove }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -256,6 +284,23 @@ function CoPdfPanel({ portal, line, section, onClose, onChanged, onSaveLine, onD
     try { await onDeleteLine(line); toast.success('Line deleted'); }
     catch (err) { if (!err.shown) toast.error(err.message || 'Couldn\'t delete the line'); }
   };
+  const [approving, setApproving] = useState(false);
+  const approve = async () => {
+    if (!confirm(`Approve ${line.label}? Your name and today's date will be recorded on this line.`)) return;
+    setApproving(true);
+    try { await onApprove(line); toast.success('Approved'); }
+    catch (err) { toast.error(err.message || 'Couldn\'t approve'); }
+    setApproving(false);
+  };
+  const unapprove = async () => {
+    if (!confirm(`Undo the approval of ${line.label}?`)) return;
+    setApproving(true);
+    try { await onUnapprove(line); toast.success('Approval undone'); }
+    catch (err) { toast.error(err.message || 'Couldn\'t undo the approval'); }
+    setApproving(false);
+  };
+  const approval = line?.approval;
+  const canUndo = approval && (approval.approved_by === userId || portal.can_edit);
   const idLabel = section ? pdfLine(section)?.idLabel : null;
   const btn = 'flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm hover:bg-secondary disabled:opacity-50';
   return (
@@ -265,6 +310,18 @@ function CoPdfPanel({ portal, line, section, onClose, onChanged, onSaveLine, onD
         <SheetDescription className={line?.detail ? 'line-clamp-3' : 'sr-only'}>{line?.detail || `${line?.noun === 'invoice' ? 'Invoice' : 'Change order'} PDF`}</SheetDescription>
         {line && (
           <div className="mt-4 space-y-3">
+            {!line.isNew && line.canApprove && (approval ? (
+              <div role="status" className="flex items-center gap-2 flex-wrap rounded-xl border border-emerald-500/60 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-sm">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                <span className="font-medium">{approvedText(approval)}</span>
+                {canUndo && <button type="button" onClick={unapprove} disabled={approving} className="ml-auto text-xs text-muted-foreground underline hover:text-foreground disabled:opacity-50">Undo approval</button>}
+              </div>
+            ) : (
+              <button type="button" onClick={approve} disabled={approving}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50">
+                {approving ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="w-4 h-4" aria-hidden="true" />} Approve {line.noun}
+              </button>
+            ))}
             {!line.isNew && (
               <div className="flex items-center gap-2 flex-wrap">
                 {pdf && <button type="button" onClick={download} disabled={!data} className={btn}><Download className="w-4 h-4" aria-hidden="true" /> Download</button>}
@@ -559,8 +616,21 @@ export default function Portal() {
   const load = useCallback(() => base44.portal.get(id).then(setPortal).catch(() => setPortal(null)), [id]);
   const [pdfs, setPdfs] = useState({}); // row_key -> PDF
   const loadPdfs = useCallback(() => base44.portal.listCoPdfs(id).then((list) => setPdfs(Object.fromEntries(list.map((x) => [x.row_key, x])))).catch(() => setPdfs({})), [id]);
+  const [approvals, setApprovals] = useState({}); // row_key -> approval
+  const loadApprovals = useCallback(() => base44.portal.listApprovals(id).then((list) => setApprovals(Object.fromEntries(list.map((x) => [x.row_key, x])))).catch(() => setApprovals({})), [id]);
   const [line, setLine] = useState(null);
-  useEffect(() => { if (user) { load(); loadPdfs(); } }, [user, load, loadPdfs]);
+  useEffect(() => { if (user) { load(); loadPdfs(); loadApprovals(); } }, [user, load, loadPdfs, loadApprovals]);
+  const dropApproval = (key) => setApprovals((m) => { const n = { ...m }; delete n[key]; return n; });
+  const approveLine = async (l) => {
+    const a = await base44.portal.approveLine(portal.id, l.key);
+    setApprovals((m) => ({ ...m, [l.key]: a }));
+    setLine({ ...l, approval: a, edit: false });
+  };
+  const unapproveLine = async (l) => {
+    await base44.portal.unapproveLine(portal.id, l.approval.id);
+    dropApproval(l.key);
+    setLine({ ...l, approval: undefined, edit: false });
+  };
   const pdfChanged = (l, saved) => {
     setPdfs((m) => { const n = { ...m }; if (saved) n[l.key] = saved; else delete n[l.key]; return n; });
     setLine({ ...l, pdf: saved || undefined, edit: false });
@@ -579,7 +649,7 @@ export default function Portal() {
       const saved = await base44.portal.update(portal.id, { sections, base_updated_date: portal.updated_date });
       setPortal((p) => ({ ...p, ...saved }));
     } catch (err) {
-      if (err.status === 409) { toast.error(err.message); setLine(null); load(); loadPdfs(); err.shown = true; }
+      if (err.status === 409) { toast.error(err.message); setLine(null); load(); loadPdfs(); loadApprovals(); err.shown = true; }
       throw err;
     }
   };
@@ -589,6 +659,12 @@ export default function Portal() {
     const probe = lineOf({ cells, total: false }, l.isNew ? s0.rows.length : l.ri);
     if (lineOf.idLabel && !probe.key) throw new Error(`Fill in ${lineOf.idLabel}.`);
     if (probe.key && s0.rows.some((r, ri) => ri !== l.ri && lineOf(r, ri)?.key === probe.key)) throw new Error(`Another line is already ${probe.label}.`);
+    // An approved line whose approved content changes (anything but notes or
+    // status) loses its approval, so it can be approved again as it now reads.
+    const old = l.isNew ? null : s0.rows[l.ri].cells;
+    const same = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 0.005 : String(a ?? '').trim() === String(b ?? '').trim());
+    const voids = !!l.approval && s0.columns.some((c, ci) => !isNoteColumn(c) && !same(old[ci], cells[ci]));
+    if (voids && !confirm(`${l.label} was ${approvedText(l.approval).replace(/^A/, 'a')}. Saving these changes removes the approval so it can be approved again.`)) return;
     let at = l.ri;
     const s1 = editSection(s0, (rows) => {
       const row = { cells, total: false, edited: true };
@@ -607,8 +683,18 @@ export default function Portal() {
         loadPdfs();
       }
     }
-    toast.success(l.isNew ? `${probe.label} added` : 'Line saved');
-    setLine({ ...lineOf(s1.rows[at], at), si: l.si, ri: at, pdf: pdf || (probe.key && pdfs[probe.key]) || undefined, edit: false });
+    let approval = voids ? undefined : l.approval;
+    if (voids) {
+      try { await base44.portal.unapproveLine(portal.id, l.approval.id); dropApproval(l.key); }
+      catch (err) { toast.error(`Line saved, but its approval couldn't be removed: ${err.message || 'try Undo approval'}`); approval = l.approval; }
+    }
+    toast.success(l.isNew ? `${probe.label} added` : voids ? 'Line saved; approval removed' : 'Line saved');
+    setLine({
+      ...lineOf(s1.rows[at], at), si: l.si, ri: at, edit: false,
+      pdf: pdf || (probe.key && pdfs[probe.key]) || undefined,
+      approval: approval || (probe.key && !voids && approvals[probe.key]) || undefined,
+      canApprove: approvable(s1) && !!probe.key,
+    });
   };
   const deleteLine = async (l) => {
     const s0 = portal.sections[l.si];
@@ -618,6 +704,10 @@ export default function Portal() {
     if (l.pdf) {
       try { await base44.portal.deleteCoPdf(portal.id, l.pdf.id); } catch { /* left over; harmless */ }
       setPdfs((m) => { const n = { ...m }; delete n[l.key]; return n; });
+    }
+    if (l.approval) {
+      try { await base44.portal.unapproveLine(portal.id, l.approval.id); } catch { /* left over; harmless */ }
+      dropApproval(l.key);
     }
   };
 
@@ -662,14 +752,15 @@ export default function Portal() {
               {portal.can_edit && <PortalSettings portal={portal} isAdmin={portal.can_manage_logins} onSaved={load} />}
             </div>
             {portal.can_edit && <WorkbookUpload portal={portal} onSaved={load} />}
-            {portal.sections.length ? <Sections sections={portal.sections} pdfs={pdfs} canEdit={portal.can_edit} onOpenLine={openLine} onAddLine={addLine} /> : (
+            {portal.sections.length ? <Sections sections={portal.sections} pdfs={pdfs} approvals={approvals} canEdit={portal.can_edit} onOpenLine={openLine} onAddLine={addLine} /> : (
               <div className="text-center py-14 rounded-2xl border border-dashed border-border text-sm text-muted-foreground">
                 {portal.can_edit ? 'Upload the project workbook above to fill this portal.' : 'Project information will appear here soon.'}
               </div>
             )}
             {portal.can_manage_logins && <CustomerLogins portal={portal} />}
-            <CoPdfPanel portal={portal} line={line} section={line ? portal.sections[line.si] : null}
-              onClose={() => setLine(null)} onChanged={pdfChanged} onSaveLine={saveLine} onDeleteLine={deleteLine} />
+            <CoPdfPanel portal={portal} line={line} section={line ? portal.sections[line.si] : null} userId={user.id}
+              onClose={() => setLine(null)} onChanged={pdfChanged} onSaveLine={saveLine} onDeleteLine={deleteLine}
+              onApprove={approveLine} onUnapprove={unapproveLine} />
           </>
         )}
       </main>
