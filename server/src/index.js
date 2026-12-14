@@ -16,6 +16,9 @@ import expenseRoutes from './routes.expenses.js';
 import applicationRoutes from './routes.applications.js';
 import onboardingRoutes from './routes.onboarding.js';
 import portalRoutes from './routes.portal.js';
+import dashboardRoutes from './routes.dashboard.js';
+import qboPublicRoutes from './routes.qbo-public.js';
+import { startSyncLoop as startQboSync } from './qbo.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -63,6 +66,10 @@ app.use('/api/expenses', expenseRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/portal', portalRoutes);
+// Team Dashboard desktop app (Microsoft 365 sign-in, its own access list).
+app.use('/api/dashboard', dashboardRoutes);
+// QuickBooks sign-in callback and the public pages Intuit links to.
+app.use('/api/qbo', qboPublicRoutes);
 
 // Public app settings endpoint (frontend AuthContext probes this).
 // Auth here is "required" so the app gates behind login.
@@ -106,6 +113,7 @@ app.listen(PORT, () => {
     console.warn('WARNING: JWT_SECRET is using the insecure default. Set it in your .env before going live.');
   }
   startKeepAlive();
+  startQboSync();
 });
 
 // --- Keep-alive (free-tier anti-spindown) ---------------------------------

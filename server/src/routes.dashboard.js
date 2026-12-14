@@ -1,0 +1,286 @@
+// Team Dashboard API, used by the 3Phase Dashboard desktop app.
+//
+// People sign in to the desktop app with their Microsoft 365 work account.
+// The app sends the Microsoft access token here; we check its signature and
+// that it was issued by our own tenant for the dashboard app. Access inside
+// the dashboard is managed here too:
+//   - Owner: fixed by the DASHBOARD_OWNER_EMAIL setting. Sees everything and
+//     is the only one who can add or remove Admins.
+//   - Admin: sees everything; adds and removes Users and sets what they see.
+//   - User: sees only the tabs, jobs and dollar figures an Admin gave them.
+//   - Anyone else: signed in, but no access until added.
+//
+// Settings (Render environment variables). If any is missing, every endpoint
+// here answers 503 and nothing else in the server is affected.
+//   DASHBOARD_TENANT_ID    Directory (tenant) ID of the Microsoft 365 tenant
+//   DASHBOARD_CLIENT_ID    Application (client) ID of the dashboard app registration
+//   DASHBOARD_OWNER_EMAIL  Microsoft 365 sign-in address of the Owner
+//
+// This router does not use the PhaseMaster sign-in (authRequired); Microsoft
+// tokens and PhaseMaster tokens are separate.
+
+import express from 'express';
+import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
+import db from './db.js';
+import * as qbo from './qbo.js';
+
+const router = express.Router();
+
+export const ALL_TABS = ['overview', 'financials', 'progress', 'change-orders', 'quotes', 'hours', 'schedule', 'rentals'];
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS dashboard_members (
+    email TEXT PRIMARY KEY,           -- lower case
+    name TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT 'User',-- 'Admin' | 'User'
+    tabs TEXT NOT NULL DEFAULT '[]',  -- JSON array of tab ids
+    show_money INTEGER NOT NULL DEFAULT 0,
+    jobs TEXT NOT NULL DEFAULT '[]',  -- JSON array of expense project ids; [] = all jobs
+    updated_by TEXT,
+    created_date TEXT NOT NULL,
+    updated_date TEXT NOT NULL
+  );
+`);
+
+const cfg = () => ({
+  tenant: (process.env.DASHBOARD_TENANT_ID || '').trim(),
+  client: (process.env.DASHBOARD_CLIENT_ID || '').trim(),
+  owner: norm(process.env.DASHBOARD_OWNER_EMAIL || ''),
+});
+
+export function norm(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+// ---------- Microsoft token check ----------
+
+let jwks = { keys: new Map(), fetchedAt: 0 };
+
+async function signingKey(kid, tenant) {
+  const fresh = Date.now() - jwks.fetchedAt < 6 * 60 * 60 * 1000;
+  if (!jwks.keys.has(kid) || !fresh) {
+    // Refetch at most once a minute, so a forged kid can't make us hammer Microsoft.
+    if (Date.now() - jwks.fetchedAt > 60 * 1000 || !fresh) {
+      const r = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/discovery/v2.0/keys`);
+      if (!r.ok) throw new Error(`Microsoft key download failed (${r.status})`);
+      const body = await r.json();
+      const keys = new Map();
+      for (const k of body.keys || []) {
+        if (k.kty === 'RSA' && k.kid) keys.set(k.kid, crypto.createPublicKey({ key: k, format: 'jwk' }));
+      }
+      jwks = { keys, fetchedAt: Date.now() };
+    }
+  }
+  const key = jwks.keys.get(kid);
+  if (!key) throw new Error('Unknown signing key');
+  return key;
+}
+
+// Exported for tests: checks claims after the signature has been verified.
+export function checkClaims(p, { tenant, client }) {
+  const audOk = p.aud === client || p.aud === `api://${client}`;
+  const issOk = p.iss === `https://login.microsoftonline.com/${tenant}/v2.0` || p.iss === `https://sts.windows.net/${tenant}/`;
+  if (!audOk) return 'Token is not for the dashboard';
+  if (!issOk || p.tid !== tenant) return 'Token is not from the company tenant';
+  const scopes = String(p.scp || '').split(' ');
+  if (!scopes.includes('access_as_user')) return 'Token is missing the dashboard permission';
+  return null;
+}
+
+async function verifyMicrosoftToken(token, c) {
+  const decoded = jwt.decode(token, { complete: true });
+  if (!decoded || !decoded.header || decoded.header.alg !== 'RS256') throw new Error('Not a Microsoft token');
+  const key = await signingKey(decoded.header.kid, c.tenant);
+  const p = jwt.verify(token, key, { algorithms: ['RS256'], clockTolerance: 60 });
+  const problem = checkClaims(p, c);
+  if (problem) throw new Error(problem);
+  const email = norm(p.preferred_username || p.upn || p.email || '');
+  if (!email) throw new Error('Token has no sign-in name');
+  return { email, name: p.name || email, oid: p.oid };
+}
+
+router.use(async (req, res, next) => {
+  const c = cfg();
+  if (!c.tenant || !c.client || !c.owner) {
+    return res.status(503).json({ error: 'The dashboard is not set up on the server yet.' });
+  }
+  const h = req.headers.authorization || '';
+  if (!h.startsWith('Bearer ')) return res.status(401).json({ error: 'Sign in required' });
+  try {
+    req.msUser = await verifyMicrosoftToken(h.slice(7), c);
+    req.access = accessFor(req.msUser.email, c.owner);
+    next();
+  } catch (err) {
+    res.status(401).json({ error: 'Sign in required', detail: err.message });
+  }
+});
+
+// ---------- Access ----------
+
+function rowToMember(r) {
+  const parse = (s) => { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+  return {
+    email: r.email,
+    name: r.name || '',
+    role: r.role === 'Admin' ? 'Admin' : 'User',
+    tabs: parse(r.tabs).filter((t) => ALL_TABS.includes(t)),
+    showMoney: !!r.show_money,
+    jobs: parse(r.jobs).map(String),
+  };
+}
+
+function getMember(email) {
+  const r = db.prepare('SELECT * FROM dashboard_members WHERE email = ?').get(norm(email));
+  return r ? rowToMember(r) : null;
+}
+
+export function accessFor(email, owner, member = getMember(email)) {
+  const base = { tabs: [], showMoney: false, jobs: [], canManageUsers: false, canSetAdmins: false, store: 'server' };
+  if (norm(email) === owner) return { ...base, role: 'Owner', tabs: ALL_TABS, showMoney: true, canManageUsers: true, canSetAdmins: true };
+  if (!member) return { ...base, role: null };
+  if (member.role === 'Admin') return { ...base, role: 'Admin', tabs: ALL_TABS, showMoney: true, canManageUsers: true };
+  return { ...base, role: 'User', tabs: member.tabs, showMoney: member.showMoney, jobs: member.jobs };
+}
+
+// Exported for tests. Returns an error message, or null if allowed.
+export function checkSave(actor, old, m, owner) {
+  if (!actor.canManageUsers) return 'Only the owner or an admin can change who sees what.';
+  if (!/^[^\s@]+@[^\s@]+$/.test(String(m.email || '').trim())) return "That doesn't look like an email address.";
+  if (norm(m.email) === owner || m.role === 'Owner') return "The owner's access can't be changed.";
+  if ((m.role === 'Admin' || (old && old.role === 'Admin')) && !actor.canSetAdmins) return 'Only the owner can add, change or remove admins.';
+  return null;
+}
+
+export function checkRemove(actor, old, email, owner) {
+  if (!actor.canManageUsers) return 'Only the owner or an admin can change who sees what.';
+  if (norm(email) === owner) return "The owner's access can't be changed.";
+  if (old && old.role === 'Admin' && !actor.canSetAdmins) return 'Only the owner can add, change or remove admins.';
+  return null;
+}
+
+router.get('/me', (req, res) => {
+  res.json({ user: req.msUser, access: req.access });
+});
+
+router.get('/members', (req, res) => {
+  if (!req.access.canManageUsers) return res.status(403).json({ error: 'Only the owner or an admin can change who sees what.' });
+  const rows = db.prepare('SELECT * FROM dashboard_members ORDER BY role, email').all();
+  res.json(rows.map(rowToMember));
+});
+
+router.put('/members/:email', (req, res) => {
+  const owner = cfg().owner;
+  const email = norm(req.params.email);
+  const b = req.body || {};
+  const m = {
+    email,
+    name: String(b.name || '').slice(0, 200),
+    role: b.role === 'Admin' ? 'Admin' : b.role === 'Owner' ? 'Owner' : 'User',
+    tabs: (Array.isArray(b.tabs) ? b.tabs : []).filter((t) => ALL_TABS.includes(t)),
+    showMoney: !!b.showMoney,
+    jobs: (Array.isArray(b.jobs) ? b.jobs : []).map(String).slice(0, 500),
+  };
+  const problem = checkSave(req.access, getMember(email), m, owner);
+  if (problem) return res.status(403).json({ error: problem });
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO dashboard_members (email, name, role, tabs, show_money, jobs, updated_by, created_date, updated_date)
+    VALUES (@email, @name, @role, @tabs, @show_money, @jobs, @by, @now, @now)
+    ON CONFLICT(email) DO UPDATE SET name=@name, role=@role, tabs=@tabs, show_money=@show_money, jobs=@jobs, updated_by=@by, updated_date=@now
+  `).run({ email, name: m.name, role: m.role, tabs: JSON.stringify(m.tabs), show_money: m.showMoney ? 1 : 0, jobs: JSON.stringify(m.jobs), by: req.msUser.email, now });
+  res.json(getMember(email));
+});
+
+router.delete('/members/:email', (req, res) => {
+  const owner = cfg().owner;
+  const email = norm(req.params.email);
+  const problem = checkRemove(req.access, getMember(email), email, owner);
+  if (problem) return res.status(403).json({ error: problem });
+  db.prepare('DELETE FROM dashboard_members WHERE email = ?').run(email);
+  res.json({ ok: true });
+});
+
+// Jobs that can be picked when choosing what a User sees: the active
+// Expense Tracking projects.
+router.get('/jobs', (req, res) => {
+  if (!req.access.canManageUsers) return res.status(403).json({ error: 'Only the owner or an admin can change who sees what.' });
+  const rows = db.prepare('SELECT id, name FROM expense_projects WHERE archived = 0 ORDER BY sort_order, name').all();
+  res.json(rows);
+});
+
+// ---------- QuickBooks (Financials tab) ----------
+
+const managersOnly = (req, res) => {
+  if (req.access.canManageUsers) return false;
+  res.status(403).json({ error: 'Only the owner or an admin can manage the QuickBooks connection.' });
+  return true;
+};
+const notSetUp = (res) => res.status(503).json({ error: 'QuickBooks is not set up on the server yet (QBO_CLIENT_ID and QBO_CLIENT_SECRET).' });
+
+router.get('/qbo/status', (req, res) => {
+  if (managersOnly(req, res)) return;
+  res.json(qbo.status());
+});
+
+// Starts the "Connect to QuickBooks" sign-in. The app opens the returned link
+// in the browser; a QuickBooks admin approves it there.
+router.post('/qbo/connect', (req, res) => {
+  if (managersOnly(req, res)) return;
+  if (!qbo.qboConfigured()) return notSetUp(res);
+  res.json({ url: qbo.connectUrl(req.msUser.email) });
+});
+
+router.post('/qbo/sync', async (req, res) => {
+  if (managersOnly(req, res)) return;
+  if (!qbo.qboConfigured()) return notSetUp(res);
+  await qbo.syncNow();
+  res.json(qbo.status());
+});
+
+router.post('/qbo/disconnect', async (req, res) => {
+  if (managersOnly(req, res)) return;
+  try { await qbo.disconnect(); res.json(qbo.status()); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// QuickBooks customers/projects with the dashboard job each one is linked to.
+router.get('/qbo/projects', (req, res) => {
+  if (managersOnly(req, res)) return;
+  const snap = qbo.snapshot();
+  const links = qbo.links();
+  const jobs = db.prepare('SELECT id, name FROM expense_projects WHERE archived = 0 ORDER BY sort_order, name').all();
+  const projects = (snap ? snap.projects : []).map((p) => ({ ...p, job: links.get(p.id) || null, suggested: links.has(p.id) ? null : suggestJob(p, jobs) }));
+  res.json({ projects, jobs });
+});
+
+router.put('/qbo/links', (req, res) => {
+  if (managersOnly(req, res)) return;
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const known = new Set(db.prepare('SELECT id FROM expense_projects').all().map((r) => String(r.id)));
+  const clean = {};
+  for (const [k, v] of Object.entries(b)) clean[k] = v && known.has(String(v)) ? String(v) : null;
+  qbo.saveLinks(clean, req.msUser.email);
+  res.json({ ok: true });
+});
+
+// Exported for tests: best-guess job for a QuickBooks project, by name.
+export function suggestJob(p, jobs) {
+  const k = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const names = [k(p.displayName), k(p.name), k(String(p.name).split(':').pop())].filter(Boolean);
+  const hit = jobs.find((j) => names.includes(k(j.name))) || jobs.find((j) => k(j.name).length >= 4 && names.some((n) => n.includes(k(j.name))));
+  return hit ? String(hit.id) : null;
+}
+
+// The Financials numbers this person may see.
+router.get('/financials', (req, res) => {
+  const a = req.access;
+  if (!a.tabs.includes('financials') || !a.showMoney) return res.status(403).json({ error: "You don't have access to financials." });
+  if (!qbo.qboConfigured()) return res.json({ source: 'none', reason: 'not-set-up' });
+  const snap = qbo.snapshot();
+  if (!snap) return res.json({ source: 'none', reason: qbo.status().connected ? 'first-sync' : 'not-connected' });
+  const jobNames = new Map(db.prepare('SELECT id, name FROM expense_projects').all().map((r) => [String(r.id), r.name]));
+  res.json(qbo.financialsFor(snap, qbo.links(), a.jobs, jobNames));
+});
+
+export default router;

@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3Phase team dashboard</title>
+<meta name="claude:search" content="A black and gold company dashboard for an electrical and mechanical conveyor installer, in a clean, professional style, laid out with a collapsible left menu holding the logo and job list, a row of navigation boxes across the top, trend cards with sparklines, a monthly chart against a goal and a field notes panel. Tabs cover financials, project progress, change orders, quotes, man hours, schedule and equipment rentals. Works like an internal operations or senior management console.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#070708;--top:#000;--card:#151517;--card2:#1d1d20;--line:#29292d;--ink:#fff;--muted:#a3a3ab;--gold:#d4a62a;--gold2:#f2c85b;--goldbg:rgba(212,166,42,.14);--good:#5fcf8f;--goodbg:rgba(95,207,143,.13);--bad:#ff7a6b;--badbg:rgba(255,122,107,.14);--warn:#f0a456;--warnbg:rgba(240,164,86,.14);--track:#26262a;--sh:0 12px 32px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.04) inset;--f:"Barlow",system-ui,"Segoe UI",sans-serif;--fc:"Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+a{color:var(--gold2)}
+:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.topbar{position:sticky;top:0;z-index:10;background:var(--top);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:clamp(16px,3vw,40px);padding:0 clamp(16px,3vw,40px)}
+.topbar .logo{flex:none;padding:10px 0}
+.topbar .logo img{height:62px;width:auto;display:block}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;display:flex;align-items:center;gap:8px;height:68px;padding:0 14px;color:var(--muted);text-decoration:none;font-weight:600;font-size:15px;letter-spacing:.02em;border-bottom:3px solid transparent}
+.tabs a:hover{color:var(--ink)}
+.tabs a.on{color:var(--gold2);border-bottom-color:var(--gold)}
+.tabs a .n{font-size:12px;background:var(--goldbg);color:var(--gold2);border-radius:10px;padding:0 7px}
+.topbar .user{margin-left:auto}
+.sample{font-size:13px;color:var(--gold2);background:var(--goldbg);border-radius:20px;padding:3px 12px;white-space:nowrap}
+.wrap{display:grid;grid-template-columns:290px minmax(0,1fr);gap:24px;padding:24px clamp(16px,3vw,40px) 48px;max-width:1500px;margin:0 auto;align-items:start}
+@media(max-width:980px){.wrap{grid-template-columns:minmax(0,1fr)}.topbar .sample{display:none}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);padding:20px 22px;display:grid;gap:14px;align-content:start}
+.card h2{font:700 13px/1.2 var(--f);letter-spacing:.06em;margin:0;color:var(--ink)}
+.hd{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+/* left panel */
+.side{position:sticky;top:94px;gap:18px;text-align:center}
+@media(max-width:980px){.side{position:static;order:2}}
+.av{width:96px;height:96px;margin:4px auto 0;border-radius:50%;border:3px solid var(--gold);display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#2b2412,#0b0b0c 70%);font:700 26px/1 var(--fc);color:var(--gold2);box-shadow:0 0 0 6px var(--goldbg)}
+.side .nm{font:700 22px/1.15 var(--fc)}
+.side .loc{font-size:14px;color:var(--muted);margin-top:-12px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:14px 0;border-block:1px solid var(--line)}
+.trio span{display:block;font-size:12px;color:var(--muted);letter-spacing:.04em}
+.trio b{font:700 24px/1.1 var(--fc);font-variant-numeric:tabular-nums}
+.ctrls{display:grid;gap:4px;text-align:left}
+.ctrls h2{margin-bottom:6px}
+.tg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;min-height:44px;cursor:pointer;font-size:15px}
+.tg input{position:absolute;opacity:0;pointer-events:none}
+.tg .sw{width:44px;height:24px;border-radius:12px;background:var(--track);position:relative;transition:background .15s}
+.tg .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#6c6c73;transition:transform .15s,background .15s}
+.tg input:checked+.sw{background:var(--gold)}
+.tg input:checked+.sw::after{transform:translateX(20px);background:#000}
+.tg input:focus-visible+.sw{outline:2px solid var(--gold2);outline-offset:2px}
+.tg .v{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
+.pbtn{min-height:44px;border-radius:22px;border:2px solid var(--gold);background:transparent;color:var(--gold2);font-weight:700;letter-spacing:.05em;cursor:pointer;padding:0 22px;justify-self:center}
+.pbtn:hover{background:var(--gold);color:#000}
+.pbtn.fill{background:var(--gold);color:#000}
+@media(prefers-reduced-motion:reduce){.tg .sw,.tg .sw::after{transition:none}}
+/* main */
+.main{display:grid;gap:22px}
+.sub{display:flex;gap:28px;border-bottom:1px solid var(--line);overflow-x:auto}
+.sub h1{font:700 clamp(32px,4vw,44px)/1.05 var(--fc);margin:0 0 10px}
+.sub .asof{margin-left:auto;align-self:end;padding-bottom:12px;color:var(--muted);font-size:14px;white-space:nowrap}
+.view{display:grid;gap:22px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:22px}
+.kpi{padding:18px 0 0;gap:0;overflow:hidden;position:relative}
+.kpi .l,.kpi .vv{padding:0 20px}
+.kpi .l{font:700 13px/1.2 var(--f);letter-spacing:.06em}
+.kpi .vv{display:flex;align-items:baseline;gap:8px;margin-top:8px}
+.kpi .v{font:700 34px/1 var(--fc);font-variant-numeric:tabular-nums}
+.kpi .d{font-size:13px;font-weight:700;color:var(--good)}
+.kpi .d.neg{color:var(--bad)}
+.kpi .c{padding:2px 20px 0;font-size:13px;color:var(--muted)}
+.spk{position:relative;height:64px;margin-top:6px}
+.spk svg{position:absolute;inset:0;width:100%;height:100%}
+.spk i{position:absolute;width:10px;height:10px;border-radius:50%;border:2px solid var(--c);background:var(--card);transform:translate(-50%,-50%)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:22px}
+.s12{grid-column:span 12}.s8{grid-column:span 8}.s7{grid-column:span 7}.s5{grid-column:span 5}.s4{grid-column:span 4}.s6{grid-column:span 6}
+@media(max-width:1250px){.s8,.s4,.s7,.s5{grid-column:span 12}}
+@media(max-width:900px){.s6{grid-column:span 12}}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;border-radius:20px;padding:2px 12px;white-space:nowrap;border:1.5px solid var(--gold);color:var(--gold2)}
+.st{display:inline-block;font-size:13px;font-weight:600;border-radius:20px;padding:1px 10px;white-space:nowrap}
+.st.g{background:var(--goodbg);color:var(--good)}.st.b{background:var(--badbg);color:var(--bad)}.st.w{background:var(--warnbg);color:var(--warn)}.st.y{background:var(--goldbg);color:var(--gold2)}.st.n{background:var(--track);color:var(--muted)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart text{fill:var(--muted);font-size:12px;font-family:var(--f);letter-spacing:.04em}
+.tip{position:absolute;pointer-events:none;background:#000;border:1px solid var(--gold);border-radius:10px;padding:8px 12px;font-size:13px;white-space:nowrap;z-index:5}
+.rows{display:grid;gap:14px}
+.row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) auto;gap:4px 14px;align-items:center;font-size:15px}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr)}}
+.row small{display:block;color:var(--muted);font-size:13px}
+.bar{position:relative;height:10px;border-radius:5px;background:var(--track);overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--gold)}
+.bar i.p{background:repeating-linear-gradient(135deg,#8a8a92 0 3px,transparent 3px 6px)}
+.bar i.over{background:var(--bad)}
+.bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff}
+.fig{font-variant-numeric:tabular-nums;font-size:14px;text-align:right;white-space:nowrap}
+.fig span{color:var(--muted)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.06em}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr:hover td{background:var(--card2)}
+/* notes */
+.notes{display:grid;gap:16px;max-height:400px;overflow-y:auto;padding-right:4px}
+.note{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
+.note .ic{width:44px;height:44px;border-radius:50%;border:2px solid var(--gold);display:grid;place-items:center;font:700 15px/1 var(--fc);color:var(--gold2);background:#0b0b0c}
+.note .bub{position:relative;border:1.5px solid var(--gold);border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.4}
+.note .bub::before{content:"";position:absolute;left:-7px;top:14px;width:12px;height:12px;background:var(--card);border-left:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);transform:rotate(45deg)}
+.note .bub small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.note.hi .bub{border-color:var(--bad)}.note.hi .bub::before{border-color:var(--bad)}.note.hi .ic{border-color:var(--bad);color:var(--bad)}
+/* project cards */
+.projs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:22px}
+.proj .t{display:flex;justify-content:space-between;gap:8px;align-items:start}
+.proj h3{margin:0;font:700 22px/1.15 var(--fc)}
+.proj .pc{font:700 34px/1 var(--fc);color:var(--gold2)}
+.proj dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding-top:12px;border-top:1px solid var(--line)}
+.proj dt{font-size:12px;color:var(--muted);letter-spacing:.04em}.proj dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.ms{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:12px;align-items:center;font-size:15px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ms .d{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
+.ms .m small{display:block;color:var(--muted);font-size:13px}
+.fr{display:grid;grid-template-columns:110px minmax(0,1fr) 120px;gap:12px;align-items:center;font-size:15px}
+.fr .bar{height:26px;border-radius:8px}
+.fr .bar i{border-radius:8px}
+.segs{display:flex;gap:6px;flex-wrap:wrap}
+.segs button{min-height:36px;padding:0 14px;border-radius:18px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-size:14px;font-weight:600;color:var(--muted)}
+.segs button[aria-pressed=true]{border-color:var(--gold);color:var(--gold2);background:var(--goldbg)}
+input[type=search]{background:var(--card2);border:1px solid var(--line);border-radius:22px;min-height:44px;padding:0 16px;font-size:16px;width:min(100%,320px)}
+details{border-radius:16px}
+summary{cursor:pointer;font-weight:700;letter-spacing:.04em;font-size:14px}
+details p{color:var(--muted);font-size:14px;margin:10px 0}
+textarea{width:100%;min-height:180px;background:#000;border:1px solid var(--line);border-radius:10px;padding:10px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.msg{color:var(--muted);font-size:14px}
+
+/* sign-in + user */
+.login{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background-color:var(--bg);background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:32px 32px}
+.login::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:repeating-linear-gradient(-45deg,var(--gold) 0 12px,#0a0a0a 12px 24px)}
+.lbox{width:min(100%,460px);background:linear-gradient(180deg,#151518,#101012);border:1px solid var(--steel);padding:36px 32px;display:grid;gap:16px;justify-items:center;text-align:center;clip-path:polygon(0 0,calc(100% - 24px) 0,100% 24px,100% 100%,24px 100%,0 calc(100% - 24px))}
+.lbox img{width:220px;height:auto}
+.lbox h1{font:700 40px/1.05 var(--fc);letter-spacing:.06em;margin:0}
+.lbox p{margin:0;color:var(--muted)}
+.msbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;border:0;background:var(--gold);color:#000;font:700 18px/1 var(--fc);letter-spacing:.12em;cursor:pointer;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.msbtn:hover{background:var(--gold2)}
+.msbtn:disabled{opacity:.6;cursor:wait}
+.lmsg{min-height:22px;font-size:14px;color:var(--muted)}
+.lmsg.err{color:var(--bad)}
+.demo{display:grid;gap:10px;border-top:1px dashed var(--steel);padding-top:14px;width:100%}
+.demo p{font-size:14px}
+.demo .segs{justify-content:center}
+.user{position:relative;flex:none;margin-left:12px}
+.user>button{display:flex;align-items:center;gap:10px;min-height:44px;background:transparent;border:1px solid var(--steel);padding:4px 12px 4px 6px;cursor:pointer;text-align:left}
+.user>button:hover{border-color:var(--gold)}
+.uav{width:34px;height:34px;display:grid;place-items:center;background:var(--gold);color:#000;font:700 14px/1 var(--fc);clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
+.ut b{display:block;font:700 15px/1.1 var(--fc);letter-spacing:.05em;text-transform:uppercase}
+.ut small{display:block;font-size:12px;color:var(--gold2)}
+.umenu{z-index:5;position:absolute;right:0;top:calc(100% + 8px);width:260px;background:#0c0c0e;border:1px solid var(--steel);padding:14px;display:grid;gap:12px;box-shadow:0 14px 30px rgba(0,0,0,.6)}
+.umenu .msg{overflow-wrap:anywhere}
+@media(max-width:700px){.ut{display:none}}
+/* settings */
+#usersBox{display:grid;gap:22px}
+.mitem{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border:1px solid var(--steel);color:var(--ink);text-decoration:none;font:700 15px/1 var(--fc);letter-spacing:.12em}
+.mitem:hover{border-color:var(--gold);color:var(--gold2)}
+.acct{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.acct b{font:700 24px/1.1 var(--fc);letter-spacing:.04em;text-transform:uppercase}
+.uav.big{width:64px;height:64px;font-size:24px}
+/* users admin */
+.warnbar{border:1px solid var(--warn);border-left:6px solid var(--warn);background:var(--warnbg);color:var(--ink);padding:10px 14px;font-size:14px}
+.uform{display:grid;gap:14px;max-width:760px}
+.uform>label{display:grid;gap:4px;font:700 13px/1.2 var(--fc);letter-spacing:.1em;color:var(--muted)}
+.uform input[type=email],.uform input[type=text],.uform select{min-height:44px;background:#0c0c0e;border:1px solid var(--steel);color:var(--ink);padding:0 12px;font:16px var(--f);letter-spacing:0}
+.uform fieldset{border:1px solid var(--steel);padding:12px 14px;display:grid;gap:10px;margin:0}
+.uform legend{font:700 13px/1 var(--fc);letter-spacing:.12em;color:var(--gold2);padding:0 6px}
+.uform .l2{float:left;width:100%;padding:8px 0 0}
+.chks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 14px}
+.chk{display:flex;gap:10px;align-items:center;min-height:40px;font-size:15px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--gold)}
+.rl{font:700 13px/1 var(--fc);letter-spacing:.1em;padding:3px 8px;border:1px solid var(--steel)}
+.rl.Owner,.rl.Admin{border-color:var(--gold);color:var(--gold2)}
+.tact{display:flex;gap:6px;justify-content:flex-end}
+.tact button{min-height:36px;padding:0 12px;border:1px solid var(--steel);background:transparent;cursor:pointer;font:700 13px/1 var(--fc);letter-spacing:.1em}
+.tact button:hover{border-color:var(--gold);color:var(--gold2)}
+.tact button.del:hover{border-color:var(--bad);color:var(--bad)}
+.noacc{display:grid;gap:12px;justify-items:center;border:1px solid var(--warn);padding:14px}
+.noacc p{color:var(--ink)}
+/* job board */
+.side{text-align:left;gap:14px;padding:20px}
+.jc{font:700 13px/1 var(--fc);letter-spacing:.1em;color:var(--muted)}
+.jbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.jbtns button{min-height:40px;border:1px solid var(--steel);background:#0c0c0e;color:var(--ink);font:700 14px/1 var(--fc);letter-spacing:.1em;cursor:pointer}
+.jbtns button:hover{border-color:var(--gold);color:var(--gold2)}
+.jobs{display:grid;gap:8px}
+.job{display:grid;gap:4px;text-align:left;width:100%;padding:12px 14px 12px 16px;background:#0c0c0e;border:1px solid var(--steel);border-left:4px solid var(--sc);cursor:pointer;color:var(--ink);opacity:.45;transition:opacity .12s,border-color .12s}
+.job[aria-pressed=true]{opacity:1;background:#17171a}
+.job:hover{opacity:.85;border-top-color:var(--gold);border-right-color:var(--gold);border-bottom-color:var(--gold)}
+.job .jt{display:flex;justify-content:space-between;align-items:center}
+.job .jid{font:700 14px/1 var(--fc);letter-spacing:.12em;color:var(--gold2)}
+.job .tick{width:16px;height:16px;border:2px solid var(--steel);display:grid;place-items:center}
+.job[aria-pressed=true] .tick{background:var(--gold);border-color:var(--gold)}
+.job[aria-pressed=true] .tick::after{content:"";width:5px;height:9px;border:solid #000;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.job .jn{font:700 18px/1.15 var(--fc);letter-spacing:.03em;text-transform:uppercase}
+.job .jm{font-size:13px;color:var(--muted)}
+.job .jb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:4px}
+.job .jb .bar{height:8px}
+.job .jb b{font:700 16px/1 var(--fc);font-variant-numeric:tabular-nums}
+.jtot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--steel);background:#0c0c0e}
+.jtot div{padding:10px 8px;display:grid;gap:2px}
+.jtot div+div{border-left:1px solid var(--steel)}
+.jtot span{font:700 12px/1 var(--fc);letter-spacing:.12em;color:var(--muted)}
+.jtot b{font:700 19px/1.1 var(--fc);font-variant-numeric:tabular-nums}
+@media(max-width:980px){.jobs{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}
+@media(prefers-reduced-motion:reduce){.job{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--muted)}.stack td:empty{display:none}.ms{grid-template-columns:minmax(0,1fr) auto}.ms .d{grid-column:1/-1}}
+
+/* v8: collapsible left menu with logo and jobs, box navigation across the top */
+.shell{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:100vh}
+.shell.col{grid-template-columns:84px minmax(0,1fr)}
+.nav{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;background:#050506;border-right:1px solid var(--steel);z-index:20;overflow:hidden}
+.navlogo{flex:none;padding:16px 20px;border-bottom:1px solid var(--steel);min-height:81px;display:flex;align-items:center}
+.navlogo img{width:190px;max-width:100%;height:auto;display:block}
+.navsec{flex:1;overflow-y:auto;padding:16px;display:grid;gap:12px;align-content:start;scrollbar-width:thin;scrollbar-color:var(--steel) transparent}
+.nav h2{font:700 17px/1.1 var(--fc);letter-spacing:.12em;margin:0}
+.nav h2::before{content:"";display:inline-block;width:8px;height:8px;background:var(--gold);margin-right:10px;vertical-align:1px}
+.nav .jtot{flex:none;margin:0 16px 16px}
+.mainwrap{min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:14px;padding:0 clamp(14px,2vw,28px);min-height:81px;background:#050506;border-bottom:0}
+.ham{flex:none;width:48px;height:48px;display:grid;place-items:center;background:#0c0c0e;border:1px solid var(--steel);color:var(--gold2);cursor:pointer}
+.ham:hover{border-color:var(--gold)}
+.tlogo{display:none;flex:none}.tlogo img{height:46px;width:auto;display:block}
+.shell.col .tlogo{display:block}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:8px 2px}
+.tabs a.box{flex:none;position:relative;display:grid;justify-items:center;align-content:center;gap:6px;width:104px;height:64px;padding:6px;border:1px solid var(--steel);background:linear-gradient(180deg,#17171a,#0e0e10);color:var(--muted);text-decoration:none;font:700 13px/1.05 var(--fc);letter-spacing:.08em;text-align:center;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
+.tabs a.box svg{color:var(--gold)}
+.tabs a.box:hover{color:var(--ink);border-color:var(--gold)}
+.tabs a.box.on{background:var(--gold);border-color:var(--gold);color:#000}
+.tabs a.box.on svg{color:#000}
+.tabs a.box .n{position:absolute;top:4px;left:4px;font:700 12px/1 var(--fc);background:var(--gold);color:#000;padding:2px 5px}
+.tabs a.box.on .n{background:#000;color:var(--gold2)}
+.tabs a.box .n:empty{display:none}
+.topbar .user{margin-left:auto}
+.main{padding:34px clamp(16px,2.4vw,36px) 48px;width:100%;max-width:1560px;margin:0 auto}
+/* collapsed rail: job codes only */
+.shell.col .navlogo{justify-content:center;padding:16px 8px}
+.shell.col .navlogo img,.shell.col .jbtns,.shell.col .nav .jtot,.shell.col .jc,.shell.col .job .jn,.shell.col .job .jm,.shell.col .job .jb,.shell.col .job .tick{display:none}
+.shell.col .navlogo::after{content:"3P";font:700 26px/1 var(--fc);color:#000;background:var(--gold);width:48px;height:48px;display:grid;place-items:center;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
+.shell.col .navsec{padding:14px 10px}
+.shell.col .nav .hd{justify-content:center}
+.shell.col .nav h2{font-size:14px}.shell.col .nav h2::before{display:none}
+.shell.col .job{padding:10px 2px;justify-items:center}
+.shell.col .job .jt{justify-content:center}
+.shell.col .job .jid{font-size:15px}
+/* drawer on small screens */
+@media(max-width:900px){
+ .shell,.shell.col{grid-template-columns:minmax(0,1fr)}
+ .nav{position:fixed;left:0;top:0;bottom:0;height:auto;width:min(86vw,320px);transform:translateX(-102%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.7)}
+ .shell.open .nav{transform:none}
+ .scrim{position:fixed;inset:0;z-index:15;background:rgba(0,0,0,.6)}
+ .tlogo{display:block}.tlogo img{height:36px}
+ .topbar{flex-wrap:wrap;gap:8px 12px;padding-top:10px}
+ .tabs{order:3;width:100%;padding-top:0}
+ .tabs a.box{width:92px;height:60px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.nav{transition:none}}
+/* KPI: big figure, red when moving the wrong way, ribbed area chart */
+.kpi .v{font-size:46px}
+.kpi .v.bad{color:var(--bad)}
+.kpi .area{position:relative;height:80px;margin-top:12px}
+.kpi .area svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.kpi .area::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 6px,rgba(16,16,18,.6) 6px 7px)}
+/* job performance table */
+.perf td{vertical-align:middle}
+.perf .pid{font:700 16px/1 var(--fc);letter-spacing:.1em;color:var(--gold2)}
+.perf .pnm{color:var(--muted);font-size:14px}
+.dot{display:inline-block;width:8px;height:8px;background:var(--sc);margin:0 10px 0 2px;transform:rotate(45deg);vertical-align:2px}
+.ib{position:relative;display:grid;gap:5px;min-width:150px}
+.ib span{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.ib small{color:var(--muted);font-size:13px}
+.ib i{display:block;height:8px;background:var(--gold);max-width:100%}
+.ib b{position:absolute;bottom:-3px;width:2px;height:14px;background:#fff}
+.chg{display:inline-flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.chg .ci{width:22px;height:22px;display:grid;place-items:center;font-size:9px;color:#000;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
+.chg.up .ci{background:var(--gold)}
+.chg.dn{color:var(--bad)}.chg.dn .ci{background:var(--bad)}
+.tsp{display:block;width:150px;height:30px}
+@media(max-width:600px){.tsp{width:110px}}
+.tabs{flex:1 1 auto}
+.tabs a.box{flex:1 1 0;width:auto;min-width:86px;max-width:118px}
+@media(max-width:1280px){.topbar .ut{display:none}}
+.kpi .v{white-space:nowrap}
+.kpi .vv{flex-wrap:wrap;row-gap:4px}
+@media(max-width:900px){.kpi .v{font-size:38px}}
+
+/* v9: sleek and professional. Inter, soft rounded cards, no stripes or chamfers. */
+:root{--f:"Inter",system-ui,"Segoe UI",sans-serif;--fc:"Inter",system-ui,"Segoe UI",sans-serif;--bg:#0a0a0b;--card:#141416;--card2:#1a1a1d;--line:rgba(255,255,255,.07);--steel:rgba(255,255,255,.09);--track:#242428;--muted:#9a9aa3;--gold:#d4a62a;--gold2:#e9c25a;--goldbg:rgba(212,166,42,.12);--r:14px}
+body{background:var(--bg);font-size:15px;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
+.tabs a.box,.nav h2,.jc,.jbtns button,.job .jid,.job .jn,.job .jb b,.jtot span,.jtot b,.pbtn,.pill,.st,.segs button,.mitem,.ut b,.rl,.tact button,.uform>label,.uform legend,.msbtn,.lbox h1,.acct b,.perf .pid,.proj h3,th,.card h2,.kpi .l,.ttl,.sub h1,summary,.chart text,.kpi .v,.proj .pc{letter-spacing:normal;text-transform:none}
+/* surfaces */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25)}
+.card h2{font:600 15px/1.3 var(--f);color:var(--ink)}
+.sub{border-bottom:0;align-items:end}
+.sub h1{font:600 28px/1.2 var(--f);letter-spacing:-.02em;margin:0 0 4px}
+.sub .asof{font-size:13px;padding-bottom:8px}
+.sample{border-radius:999px;font-size:12px;font-weight:500;padding:3px 10px}
+/* left menu */
+.nav{background:#0e0e10;border-right:1px solid var(--line)}
+.navlogo{border-bottom:1px solid var(--line);min-height:73px;padding:12px 20px}
+.navlogo img{width:160px}
+.nav h2{font:600 12px/1 var(--f);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.nav h2::before{display:none}
+.jc{font:500 12px/1 var(--f);color:var(--muted)}
+.jbtns button{min-height:34px;border:1px solid var(--line);border-radius:8px;background:transparent;font:500 13px/1 var(--f);color:var(--muted)}
+.jbtns button:hover{border-color:rgba(255,255,255,.2);color:var(--ink)}
+.jobs{gap:4px}
+.job{border:1px solid transparent;border-left:1px solid transparent;border-radius:10px;background:transparent;padding:10px 12px;opacity:.55;gap:3px}
+.job[aria-pressed=true]{opacity:1;background:rgba(255,255,255,.035);border-color:var(--line)}
+.job:hover{opacity:1;border-color:rgba(255,255,255,.14)}
+.job .jid{font:600 12px/1 var(--f);color:var(--gold2);display:flex;align-items:center;gap:8px}
+.job .jid::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--sc)}
+.job .jn{font:500 14.5px/1.3 var(--f)}
+.job .jm{font-size:12.5px}
+.job .tick{width:16px;height:16px;border-radius:4px;border:1.5px solid rgba(255,255,255,.25)}
+.job .jb b{font:600 13px/1 var(--f)}
+.job .jb .bar{height:4px}
+.jtot{border:1px solid var(--line);border-radius:10px;background:transparent}
+.jtot div+div{border-left:1px solid var(--line)}
+.jtot span{font:500 11.5px/1 var(--f);color:var(--muted)}
+.jtot b{font:600 16px/1.2 var(--f)}
+.shell.col .navlogo::after{content:"3P";font:700 16px/1 var(--f);clip-path:none;border-radius:10px;width:40px;height:40px}
+.shell.col .nav h2{font-size:11px}
+.shell.col .job{padding:8px 2px}
+.shell.col .job .jid{font-size:12px;flex-direction:column;gap:5px}
+/* top bar and page boxes */
+.topbar{background:rgba(10,10,11,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);box-shadow:none;min-height:73px}
+.topbar::after{display:none}
+.ham{border-radius:10px;border-color:var(--line);background:transparent;color:var(--ink);width:42px;height:42px}
+.ham:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.16)}
+.tabs{gap:6px;padding:10px 2px}
+.tabs a.box{clip-path:none;border-radius:10px;height:56px;gap:5px;border:1px solid var(--line);background:var(--card);font:500 12.5px/1.1 var(--f);color:var(--muted);transition:background .15s,border-color .15s,color .15s}
+.tabs a.box svg{color:var(--muted);width:20px;height:20px}
+.tabs a.box:hover{color:var(--ink);border-color:rgba(255,255,255,.16)}
+.tabs a.box:hover svg{color:var(--ink)}
+.tabs a.box.on{background:var(--goldbg);border-color:rgba(212,166,42,.55);color:var(--ink)}
+.tabs a.box.on svg{color:var(--gold2)}
+.tabs a.box .n{top:5px;left:auto;right:6px;border-radius:999px;font:600 10.5px/1 var(--f);padding:3px 6px;min-width:18px;text-align:center}
+.tabs a.box.on .n{background:var(--gold);color:#000}
+.user>button{border-radius:999px;border-color:var(--line);padding:4px 14px 4px 4px}
+.user>button:hover{border-color:rgba(255,255,255,.2)}
+.uav{clip-path:none;border-radius:50%;font:600 13px/1 var(--f)}
+.ut b{font:600 14px/1.2 var(--f)}
+.ut small{color:var(--muted)}
+.umenu{border-radius:12px;border-color:var(--line);background:#151518}
+.mitem{border-radius:8px;border-color:var(--line);font:500 14px/1 var(--f)}
+@media(prefers-reduced-motion:reduce){.tabs a.box{transition:none}}
+/* KPI */
+.kpis{gap:16px}
+.kpi{padding-top:18px}
+.kpi .l{font:500 13px/1.2 var(--f);color:var(--muted)}
+.kpi .vv{margin-top:10px;align-items:center}
+.kpi .v{font:600 32px/1.1 var(--f);letter-spacing:-.02em}
+.kpi .bang{display:none}
+.kpi .d{border-radius:999px!important;padding:2px 8px;font-size:12px;font-weight:600}
+.kpi .c{font-size:12.5px;margin-top:4px}
+.kpi .area{height:64px;margin-top:14px}
+.kpi .area::after{display:none}
+.main,.view,.grid{gap:16px}
+.main{gap:20px}
+/* bars, pills, buttons */
+.bar,.bar i,.fr .bar,.fr .bar i{border-radius:999px}
+.bar{height:8px;background:var(--track)}
+.bar b{width:2px;border-radius:1px}
+.pill{border-radius:999px;font:500 12px/1.6 var(--f);border:1px solid var(--line);color:var(--muted);padding:1px 10px}
+.st{border-radius:999px;font:500 12px/1.6 var(--f);padding:1px 10px;border-left:0}
+.segs button{border-radius:8px;font:500 13px/1 var(--f);min-height:32px;border:1px solid var(--line)}
+.segs button[aria-pressed=true]{border-color:rgba(212,166,42,.55)}
+.pbtn{border-radius:8px;border:1px solid var(--gold);font:600 14px/1 var(--f);min-height:40px;clip-path:none}
+input[type=search]{border-radius:10px;border-color:var(--line);min-height:40px;font-size:14px}
+textarea{border-radius:10px}
+.tip{border-radius:10px;border-color:rgba(212,166,42,.5);background:#111113;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.legend i{border-radius:3px}
+.chart text{font:12px var(--f)}
+/* tables */
+table{font-size:14px}
+th{font:500 12px/1.3 var(--f);color:var(--muted);border-bottom:1px solid var(--line);padding-block:10px}
+td{border-bottom:1px solid var(--line)}
+tbody tr:nth-child(even) td{background:transparent}
+tbody tr:hover td{background:rgba(255,255,255,.025)}
+.perf .pid{font:600 13px/1 var(--f);color:var(--gold2)}
+.dot{border-radius:50%;transform:none;width:7px;height:7px;vertical-align:1px}
+.ib i{border-radius:999px;height:6px}
+.ib b{height:12px;border-radius:1px}
+.chg .ci{clip-path:none;border-radius:50%;width:20px;height:20px;font-size:8px}
+/* notes, project cards */
+.note .ic{clip-path:none;border-radius:50%;border:0;width:36px;height:36px;font:600 12px/1 var(--f);background:var(--goldbg);color:var(--gold2)}
+.note.hi .ic{background:rgba(255,122,107,.15);color:var(--bad)}
+.note{grid-template-columns:36px minmax(0,1fr)}
+.note .bub{border:0;border-radius:10px;background:var(--card2);padding:10px 12px}
+.note.hi .bub{box-shadow:inset 2px 0 0 var(--bad)}
+.proj h3{font:600 18px/1.3 var(--f)}
+.proj .pc{font:600 28px/1 var(--f)}
+.proj dl{border-top:1px solid var(--line)}
+.trio{border-block:1px solid var(--line)}
+/* sign-in */
+.login{background:radial-gradient(ellipse at 50% 0%,rgba(212,166,42,.08),transparent 60%),var(--bg)}
+.login::before{display:none}
+.lbox{clip-path:none;border-radius:18px;border:1px solid var(--line);background:var(--card);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.lbox h1{font:600 26px/1.2 var(--f);letter-spacing:-.02em}
+.msbtn{clip-path:none;border-radius:10px;font:600 15px/1 var(--f);min-height:48px}
+.demo{border-top:1px solid var(--line)}
+.noacc{border-radius:10px}
+/* settings */
+.acct b{font:600 20px/1.2 var(--f)}
+.rl{border-radius:999px;font:500 12px/1.6 var(--f);padding:1px 10px;border-color:var(--line)}
+.rl.Owner,.rl.Admin{border-color:rgba(212,166,42,.55)}
+.tact button{border-radius:8px;font:500 13px/1 var(--f);border-color:var(--line);min-height:32px}
+.uform>label{font:500 13px/1.3 var(--f)}
+.uform input[type=email],.uform input[type=text],.uform select{border-radius:8px;border-color:var(--line)}
+.uform fieldset{border-radius:10px;border-color:var(--line)}
+.uform legend{font:600 12px/1 var(--f);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.warnbar{border-radius:10px;border-left-width:3px}
+summary{font:600 14px/1.3 var(--f)}
+details{border-radius:var(--r)}
+.note .bub::before{display:none}
+.card .hd a{text-decoration:none;font-size:13px;font-weight:500}
+.card .hd a:hover{text-decoration:underline}
+
+/* QuickBooks */
+.srcbar{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.srcbar.live{color:var(--ink)}
+.dotl{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px rgba(95,207,143,.18);flex:none}
+.qerr{display:block;color:var(--bad);margin-top:6px}
+#qboBox{display:grid;gap:16px}
+#qbT select{min-height:36px;background:#0c0c0e;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:0 8px;max-width:100%}
+#qbT td{vertical-align:middle}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="login" id="login">
+ <div class="lbox">
+  <img src="data:image/png;base64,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" alt="3 Phase Conveyor, Electrical &amp; Mechanical" width="190" height="73">
+  <h1>Team dashboard</h1>
+  <p>Sign in with your 3 Phase Conveyor Microsoft 365 account.</p>
+  <button type="button" class="msbtn" id="signIn"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M8 3h9v14H8M12 10H2M5 6.5 1.5 10 5 13.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Sign in with Microsoft 365</button>
+  <div class="lmsg" id="lMsg" role="status"></div>
+  <div class="noacc" id="noAcc" hidden><p><b>You're signed in, but you haven't been given access yet.</b> Ask the owner or an admin to add you, then sign in again.</p><button type="button" class="pbtn" id="noAccOut">Sign out</button></div>
+  <div class="demo" id="demo" hidden>
+   <p><b>Preview mode.</b> Real sign-in works only in the installed app. Pick who to preview as. Changes you make on the Users tab last until you close this page.</p>
+   <div class="segs" id="demoRoles"></div>
+  </div>
+ </div>
+</div>
+<div class="shell" id="shell">
+<aside class="nav" id="nav" aria-label="Menu">
+ <div class="navlogo"><a href="#overview"><img src="data:image/png;base64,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" alt="3 Phase Conveyor, Electrical &amp; Mechanical" width="190" height="73"></a></div>
+ <div class="navsec">
+  <div class="hd"><h2>Jobs</h2><span class="jc" id="jCount"></span></div>
+  <div class="jbtns"><button type="button" id="allBtn">Select all</button><button type="button" id="noneBtn">Clear</button></div>
+  <div class="jobs" id="tgs"></div>
+ </div>
+ <div class="jtot"><div class="fin"><span>Contract</span><b id="pC">—</b></div><div class="fin"><span>Spent</span><b id="pS">—</b></div><div><span>On site</span><b id="pO">—</b></div></div>
+</aside>
+<div class="scrim" id="scrim" hidden></div>
+<div class="mainwrap">
+<header class="topbar">
+ <button type="button" class="ham" id="ham" aria-controls="nav" aria-expanded="true" aria-label="Hide menu"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M2 4.5h16M2 10h16M2 15.5h16" stroke="currentColor" stroke-width="2.2"/></svg></button>
+ <a class="tlogo" href="#overview"><img src="data:image/png;base64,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" alt="3 Phase Conveyor, Electrical &amp; Mechanical" width="190" height="73"></a>
+ <nav class="tabs" aria-label="Dashboard pages">
+  <a href="#overview" data-v="overview" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M3 3h6v6H3zM11 3h6v6h-6zM3 11h6v6H3zM11 11h6v6h-6z"/></svg><span>Overview</span></a>
+  <a href="#financials" data-v="financials" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M10 2v16M14 5.5H8.2a2.6 2.6 0 0 0 0 5.2h3.6a2.6 2.6 0 0 1 0 5.2H5.5"/></svg><span>Financials</span></a>
+  <a href="#progress" data-v="progress" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M3 17h14M5 17V11M9 17V7M13 17V9M17 17V4"/></svg><span>Progress</span></a>
+  <a href="#change-orders" data-v="change-orders" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M5 2h7l4 4v12H5zM12 2v4h4M8 11h6M11 8v6"/></svg><span>Change orders</span><span class="n" id="nCO"></span></a>
+  <a href="#quotes" data-v="quotes" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M5 2h7l4 4v12H5zM12 2v4h4M8 10h6M8 13h6M8 16h4"/></svg><span>Quotes</span><span class="n" id="nQ"></span></a>
+  <a href="#hours" data-v="hours" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM10 6v4.5l3 2"/></svg><span>Man hours</span></a>
+  <a href="#schedule" data-v="schedule" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M3 5h14v12H3zM3 9h14M7 3v4M13 3v4"/></svg><span>Schedule</span></a>
+  <a href="#rentals" data-v="rentals" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M2 14V8h9v6M11 10h4l3 3v1M2 14h16"/><path d="M5.5 14.5a1.5 1.5 0 1 0 0 .01M14.5 14.5a1.5 1.5 0 1 0 0 .01"/></svg><span>Rentals</span></a>
+ </nav>
+ <div class="user" id="user" hidden>
+  <button type="button" id="uBtn" aria-expanded="false" aria-controls="uMenu"><span class="uav" id="uAv"></span><span class="ut"><b id="uName"></b><small id="uRole"></small></span></button>
+  <div class="umenu" id="uMenu" hidden><div class="msg" id="uMail"></div><a class="mitem" href="#settings" id="uSet"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM8.6 2h2.8l.5 2.2 1.6.9 2.1-.8 1.4 2.4-1.7 1.5v1.6l1.7 1.5-1.4 2.4-2.1-.8-1.6.9-.5 2.2H8.6l-.5-2.2-1.6-.9-2.1.8L3 13.5l1.7-1.5v-1.6L3 8.9l1.4-2.4 2.1.8 1.6-.9z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Settings</a><button type="button" class="pbtn" id="signOut">Sign out</button></div>
+ </div>
+</header>
+ <div class="main">
+  <div class="sub"><h1 id="title" class="ttl">Overview</h1><span class="asof"><span class="sample">Sample data</span> <span id="asof"></span></span></div>
+
+  <section class="view" id="v-overview">
+   <div class="kpis" id="ovK"></div>
+   <div class="grid">
+    <div class="card s8" id="ovRevCard"><div class="hd"><h2>Revenue by month</h2><span class="pill" id="yr">2026</span></div><div class="chart" id="ovRev"></div><div class="legend"><span><i style="background:var(--gold)"></i>Revenue</span><span><i style="background:var(--gold2);height:2px"></i>Monthly goal</span><span><i style="background:var(--bad);transform:rotate(45deg) scale(.8)"></i>Below goal</span></div></div>
+    <div class="card s4" id="ovNotesCard"><div class="hd"><h2>Field notes</h2><span class="pill">Recent</span></div><div class="notes" id="ovNotes"></div></div>
+    <div class="card s12"><div class="hd"><h2>Job performance</h2><a href="#progress">All projects</a></div><div class="scroll"><table class="perf stack" id="ovPrg"></table></div></div>
+   </div>
+  </section>
+
+  <section class="view" id="v-financials" hidden>
+   <div class="srcbar" id="fiSrc" role="status" hidden></div>
+   <div class="kpis" id="fiK"></div>
+   <div class="grid">
+    <div class="card s8"><div class="hd"><h2>Revenue and cost</h2><div class="legend"><span><i style="background:var(--gold)"></i>Revenue</span><span><i style="background:#6f6f77"></i>Cost</span></div></div><div class="chart" id="fiRev"></div></div>
+    <div class="card s4"><div class="hd"><h2>Receivables aging</h2></div><div class="rows" id="fiAR"></div></div>
+    <div class="card s12" id="fiJobsCard" hidden><div class="hd"><h2>Job profitability</h2><span class="msg">Job to date, from QuickBooks</span></div><div class="scroll"><table class="perf stack" id="fiJobs"></table></div></div>
+    <div class="card s12" id="fiBudCard"><div class="hd"><h2>Budget used by project</h2><div class="legend"><span><i style="background:var(--gold)"></i>Spent</span><span><i style="background:repeating-linear-gradient(135deg,#8a8a92 0 3px,transparent 3px 6px)"></i>Committed</span><span><i style="background:#fff;width:3px"></i>% complete</span></div></div><div class="rows" id="fiBud"></div></div>
+    <div class="card s12"><div class="hd"><h2 id="fiAPT">Outstanding invoices</h2><span class="msg">Payables</span></div><div class="scroll"><table class="stack" id="fiAP"></table></div></div>
+   </div>
+  </section>
+
+  <section class="view" id="v-progress" hidden>
+   <div class="kpis" id="prK"></div>
+   <div class="projs" id="prCards"></div>
+   <div class="card"><div class="hd"><h2>Scope of work</h2><div class="legend"><span><i style="background:var(--gold)"></i>Complete</span><span><i style="background:#fff;width:3px"></i>Planned by today</span></div></div><div class="rows" id="prSow"></div></div>
+  </section>
+
+  <section class="view" id="v-change-orders" hidden>
+   <div class="kpis" id="coK"></div>
+   <div class="card"><div class="hd"><h2>Change order log</h2><div class="segs" id="coSeg"></div></div>
+    <input type="search" id="coQ" placeholder="Search change orders" aria-label="Search change orders">
+    <div class="scroll"><table class="stack" id="coT"></table></div></div>
+   <div class="card"><div class="hd"><h2>Value by project</h2><div class="legend"><span><i style="background:var(--gold)"></i>Approved</span><span><i style="background:repeating-linear-gradient(135deg,#8a8a92 0 3px,transparent 3px 6px)"></i>Pending</span></div></div><div class="rows" id="coBy"></div></div>
+  </section>
+
+  <section class="view" id="v-quotes" hidden>
+   <div class="kpis" id="qK"></div>
+   <div class="grid">
+    <div class="card s7"><div class="hd"><h2>Pipeline by stage</h2></div><div class="rows" id="qF"></div></div>
+    <div class="card s5"><div class="hd"><h2>Due in the next 14 days</h2></div><div id="qDue"></div></div>
+   </div>
+   <div class="card"><div class="hd"><h2>All quotes</h2><div class="segs" id="qSeg"></div></div><div class="scroll"><table class="stack" id="qT"></table></div></div>
+  </section>
+
+  <section class="view" id="v-hours" hidden>
+   <div class="kpis" id="hK"></div>
+   <div class="card"><div class="hd"><h2>Weekly man hours</h2><div class="legend"><span><i style="background:var(--gold)"></i>Mechanical</span><span><i style="background:#fff"></i>Electrical</span><span><i style="background:var(--bad);height:2px"></i>Weekly budget</span></div></div><div class="chart" id="hChart"></div></div>
+   <div class="card"><div class="hd"><h2>Current mancount</h2></div><div class="rows" id="hMan"></div></div>
+  </section>
+
+  <section class="view" id="v-schedule" hidden>
+   <div class="card"><div class="hd"><h2>Upcoming milestones</h2></div><div id="sMs"></div></div>
+  </section>
+
+  <section class="view" id="v-settings" hidden>
+   <div class="card"><div class="hd"><h2>Your account</h2></div>
+    <div class="acct"><span class="uav big" id="sAv"></span><div><b id="sName"></b><div class="msg" id="sMail"></div></div><span class="rl" id="sRole"></span></div>
+    <p class="msg" id="sWhat"></p>
+   </div>
+   <div id="usersBox" hidden>
+   <div class="warnbar" id="uStore" hidden>The access list is kept on this computer only. Connect the app to the 3PhaseApps server to share it. See the README.</div>
+   <div class="card"><div class="hd"><h2>Users and access</h2><button type="button" class="pbtn fill" id="uAdd">Add person</button></div>
+    <p class="msg" id="uNote"></p>
+    <div class="scroll"><table class="stack" id="uT"></table></div>
+    <div class="msg" id="uErr" role="status"></div>
+   </div>
+   <div class="card" id="uEd" hidden>
+    <div class="hd"><h2 id="uEdT">Add person</h2></div>
+    <form id="uForm" class="uform">
+     <label>Work email<input id="fEmail" type="email" required autocomplete="off" placeholder="name@company.com"></label>
+     <label>Name<input id="fName" type="text" autocomplete="off"></label>
+     <label>Role<select id="fRole"><option value="User">User: sees only what you choose below</option><option value="Admin">Admin: sees everything and manages users</option></select></label>
+     <fieldset id="fPerm"><legend>Tabs</legend><div class="chks" id="fTabs"></div>
+      <legend class="l2">Dollar figures</legend><label class="tg"><input type="checkbox" id="fMoney"><span class="sw"></span><span>Show revenue, costs and other dollar amounts</span><span></span></label>
+      <legend class="l2">Jobs</legend><label class="chk"><input type="checkbox" id="fAllJobs" checked><span>All jobs, including new ones</span></label><div class="chks" id="fJobs"></div>
+     </fieldset>
+     <div class="btnrow"><button type="submit" class="pbtn fill" id="fSave">Save</button><button type="button" class="pbtn" id="fCancel">Cancel</button><span class="msg" id="fMsg" role="status"></span></div>
+    </form>
+   </div>
+   </div>
+   <div id="qboBox" hidden>
+    <div class="card"><div class="hd"><h2>QuickBooks</h2><span class="rl" id="qbEnv" hidden></span></div>
+     <p class="msg" id="qbState">Checking…</p>
+     <div class="btnrow"><button type="button" class="pbtn fill" id="qbConn" hidden>Connect to QuickBooks</button><button type="button" class="pbtn" id="qbSync" hidden>Sync now</button><button type="button" class="pbtn" id="qbDis" hidden>Disconnect</button><span class="msg" id="qbMsg" role="status"></span></div>
+    </div>
+    <div class="card" id="qbLinkCard" hidden><div class="hd"><h2>Match QuickBooks projects to jobs</h2><button type="button" class="pbtn fill" id="qbSave">Save matches</button></div>
+     <p class="msg">Match each QuickBooks project or sub-customer to its dashboard job. People limited to certain jobs only see QuickBooks numbers for jobs matched here. Suggested matches are filled in by name, so check them and press Save.</p>
+     <input type="search" id="qbQ" placeholder="Search QuickBooks projects" aria-label="Search QuickBooks projects">
+     <div class="scroll"><table class="stack" id="qbT"></table></div>
+     <div class="msg" id="qbLMsg" role="status"></div>
+    </div>
+   </div>
+  </section>
+
+  <section class="view" id="v-rentals" hidden>
+   <div class="kpis" id="rK"></div>
+   <div class="card"><div class="hd"><h2>Equipment on rent</h2></div><div class="scroll"><table class="stack" id="rT"></table></div></div>
+  </section>
+
+  <details class="card" id="own">
+   <summary>Use your own numbers</summary>
+   <p>Paste data in the same shape as the sample below and press Apply. It stays in this browser only.</p>
+   <textarea id="ownT" aria-label="Dashboard data as JSON" spellcheck="false"></textarea>
+   <div class="btnrow"><button class="pbtn fill" id="ownA" type="button">Apply</button><button class="pbtn" id="ownR" type="button">Back to sample</button><span class="msg" id="ownM"></span></div>
+  </details>
+ </div>
+</div>
+</div>
+
+<script>
+/* Desktop app bridge: inside the Tauri app, sign-in runs in Rust and access comes from the 3PhaseApps server. */
+if(window.__TAURI__&&window.__TAURI__.core){const inv=window.__TAURI__.core.invoke;window.dashboardAuth={getUser:()=>inv("get_user"),signIn:()=>inv("sign_in"),signOut:()=>inv("sign_out"),getAccess:()=>inv("get_access"),listMembers:()=>inv("list_members"),listJobs:()=>inv("list_jobs"),saveMember:m=>inv("save_member",{member:m}),removeMember:e=>inv("remove_member",{email:e}),
+ getFinancials:()=>inv("get_financials"),qboStatus:()=>inv("qbo_status"),qboConnect:()=>inv("qbo_connect"),qboSync:()=>inv("qbo_sync"),qboDisconnect:()=>inv("qbo_disconnect"),qboProjects:()=>inv("qbo_projects"),qboSaveLinks:l=>inv("qbo_save_links",{links:l})}}
+</script>
+<script>
+{
+const SAMPLE={
+ asOf:"2026-12-14",
+ projects:[
+  {id:"HOU3",hist:[48,52,55,57,60,61,63,65],name:"Amazon HOU3",city:"Houston, TX",contract:4850000,spent:3120000,committed:640000,mech:78,elec:52,plan:70,crew:{mech:34,elec:41},status:"At risk",pm:"PM A"},
+  {id:"DAL2",hist:[30,34,38,42,46,49,53,56],name:"North Texas parcel hub",city:"Dallas, TX",contract:2310000,spent:1240000,committed:210000,mech:64,elec:48,plan:55,crew:{mech:18,elec:22},status:"On track",pm:"PM B"},
+  {id:"SAT1",hist:[4,6,7,9,11,12,14,16],name:"San Antonio cold storage",city:"San Antonio, TX",contract:1180000,spent:310000,committed:150000,mech:22,elec:10,plan:20,crew:{mech:9,elec:6},status:"On track",pm:"PM C"},
+  {id:"MEM4",hist:[80,83,86,88,89,91,92,93.5],name:"Memphis sortation expansion",city:"Memphis, TN",contract:3420000,spent:3010000,committed:180000,mech:96,elec:91,plan:98,crew:{mech:6,elec:12},status:"Closing out",pm:"PM D"}
+ ],
+ months:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
+ revenue:[612,655,701,688,742,815,790,860,905,948,1012,640],
+ cost:[520,548,590,611,630,688,702,731,762,801,858,566],
+ monthlyGoal:780,partialLast:true,
+ trends:{backlog:[5.9,5.7,5.6,5.2,5.4,5.1,4.8,4.6,4.4,4.3,4.1,3.93],coPending:[60,85,72,110,95,130,120,98,150,165,152,143],pipeline:[3.2,3.6,3.4,3.9,4.1,3.8,4.4,4.7,4.5,4.9,5.3,5.11],ar:[1.6,1.7,1.8,1.75,1.9,2.0,1.95,2.05,2.1,2.2,2.25,2.17],cash:[1.1,1.15,1.2,1.05,1.25,1.3,1.22,1.35,1.4,1.38,1.47,1.42],winRate:[52,55,58,54,60,62,59,63,61,65,68,67]},
+ cash:1420000,
+ ar:[{b:"Current",v:1180000},{b:"1–30 days",v:620000},{b:"31–60 days",v:240000},{b:"61–90 days",v:85000},{b:"Over 90",v:42000}],
+ ap:[
+  {vendor:"Conveyor parts supplier",proj:"HOU3",inv:"88412",due:"2026-12-05",amt:48250},
+  {vendor:"Electrical wholesale",proj:"HOU3",inv:"E-20931",due:"2026-12-18",amt:31780},
+  {vendor:"Lift rental company",proj:"DAL2",inv:"R-5521",due:"2026-12-20",amt:12400},
+  {vendor:"Steel fabricator",proj:"SAT1",inv:"1189",due:"2026-11-28",amt:22900},
+  {vendor:"Hotel and per diem",proj:"HOU3",inv:"PD-1207",due:"2026-12-22",amt:18650},
+  {vendor:"Electrical wholesale",proj:"MEM4",inv:"E-20877",due:"2026-12-30",amt:9420}
+ ],
+ notes:[
+  {who:"PM",proj:"HOU3",at:"2026-12-14",t:"Merge zone photo-eyes landed; wiring starts tomorrow.",hi:false},
+  {who:"SF",proj:"HOU3",at:"2026-12-13",t:"Near miss on mezzanine stairs. Toolbox talk held.",hi:true},
+  {who:"PM",proj:"DAL2",at:"2026-12-12",t:"Inbound line ahead of plan; crew of 40 holding.",hi:false},
+  {who:"EST",proj:"SAT1",at:"2026-12-11",t:"Freezer cable CO drafted, needs pricing review.",hi:false},
+  {who:"PM",proj:"MEM4",at:"2026-12-10",t:"Punch list at 88%; final walk set for Dec 19.",hi:false}
+ ],
+ sow:[
+  {proj:"HOU3",trade:"Mechanical",item:"Main sortation line",done:85,plan:80},
+  {proj:"HOU3",trade:"Mechanical",item:"Mezzanine spirals",done:62,plan:75},
+  {proj:"HOU3",trade:"Electrical",item:"MCP panels and drops",done:58,plan:70},
+  {proj:"HOU3",trade:"Electrical",item:"Photo-eyes and wiring",done:41,plan:60},
+  {proj:"DAL2",trade:"Mechanical",item:"Inbound conveyor",done:72,plan:60},
+  {proj:"DAL2",trade:"Electrical",item:"Controls cabinets",done:50,plan:50},
+  {proj:"SAT1",trade:"Mechanical",item:"Freezer spur lines",done:25,plan:20},
+  {proj:"MEM4",trade:"Electrical",item:"Commissioning punch list",done:88,plan:98}
+ ],
+ cos:[
+  {no:"CO-118",proj:"HOU3",desc:"Add 12 photo-eyes at merge zone",amt:38400,status:"Submitted",opened:"2026-11-20"},
+  {no:"CO-117",proj:"HOU3",desc:"Relocate MCP-4 per revised layout",amt:21750,status:"Approved",opened:"2026-11-08"},
+  {no:"CO-116",proj:"DAL2",desc:"Extra guard rail, dock doors 14–22",amt:14200,status:"Approved",opened:"2026-11-02"},
+  {no:"CO-115",proj:"HOU3",desc:"Weekend shift premium, Nov",amt:56800,status:"Submitted",opened:"2026-10-30"},
+  {no:"CO-114",proj:"SAT1",desc:"Heat-traced cable in freezer",amt:47300,status:"Draft",opened:"2026-12-09"},
+  {no:"CO-113",proj:"MEM4",desc:"Spare parts package",amt:18900,status:"Approved",opened:"2026-10-12"},
+  {no:"CO-112",proj:"DAL2",desc:"Owner-requested E-stop relocation",amt:6400,status:"Rejected",opened:"2026-10-05"},
+  {no:"CO-111",proj:"HOU3",desc:"Additional lift rental, 6 weeks",amt:27600,status:"Approved",opened:"2026-09-22"}
+ ],
+ quotes:[
+  {no:"Q-2291",client:"Regional grocery DC",scope:"Mechanical install, 2 lines",amt:640000,stage:"Sent",due:"2026-12-19",owner:"Estimator A"},
+  {no:"Q-2290",client:"Parcel carrier hub",scope:"Electrical retrofit",amt:1250000,stage:"Negotiating",due:"2026-12-22",owner:"Estimator B"},
+  {no:"Q-2288",client:"Amazon HOU3",scope:"Phase 2 mezzanine",amt:880000,stage:"Drafting",due:"2026-12-17",owner:"Estimator A"},
+  {no:"Q-2285",client:"Beverage distributor",scope:"Palletizer conveyor",amt:310000,stage:"Won",due:"2026-11-30",owner:"Estimator C"},
+  {no:"Q-2281",client:"Retail DC",scope:"Controls upgrade",amt:420000,stage:"Lost",due:"2026-11-18",owner:"Estimator B"},
+  {no:"Q-2279",client:"Pharma warehouse",scope:"Full M&E install",amt:2150000,stage:"Sent",due:"2027-01-09",owner:"Estimator A"},
+  {no:"Q-2276",client:"Cold chain operator",scope:"Freezer spurs",amt:275000,stage:"Won",due:"2026-11-10",owner:"Estimator C"},
+  {no:"Q-2274",client:"E-commerce fulfillment",scope:"Sorter maintenance contract",amt:190000,stage:"Drafting",due:"2026-12-26",owner:"Estimator B"}
+ ],
+ weeks:["Oct 19","Oct 26","Nov 2","Nov 9","Nov 16","Nov 23","Nov 30","Dec 7"],
+ mechHrs:[2480,2610,2550,2720,2690,2110,2740,2810],
+ elecHrs:[2950,3040,3180,3220,3310,2580,3360,3420],
+ weeklyBudget:5600,
+ hoursBudget:182000,hoursUsed:141300,
+ milestones:[
+  {d:"2026-12-15",proj:"HOU3",m:"Mechanical install complete",st:"At risk"},
+  {d:"2026-12-19",proj:"MEM4",m:"Final commissioning walk",st:"On track"},
+  {d:"2027-01-08",proj:"DAL2",m:"Inbound line handover",st:"On track"},
+  {d:"2027-01-22",proj:"SAT1",m:"Freezer spur steel set",st:"On track"},
+  {d:"2027-02-12",proj:"DAL2",m:"Controls point-to-point",st:"On track"},
+  {d:"2027-03-15",proj:"HOU3",m:"Electrical install complete",st:"At risk"}
+ ],
+ rentals:[
+  {eq:"40 ft scissor lift",proj:"HOU3",vendor:"Lift rental company",start:"2026-09-01",rate:2100,qty:6},
+  {eq:"19 ft scissor lift",proj:"HOU3",vendor:"Lift rental company",start:"2026-08-15",rate:650,qty:14},
+  {eq:"Telehandler",proj:"DAL2",vendor:"Equipment rental co.",start:"2026-10-20",rate:4800,qty:1},
+  {eq:"Boom lift 60 ft",proj:"MEM4",vendor:"Equipment rental co.",start:"2026-07-01",rate:3900,qty:2},
+  {eq:"Forklift 5k",proj:"SAT1",vendor:"Lift rental company",start:"2026-11-28",rate:1650,qty:1}
+ ]
+};
+const KEY="3p-dash-data",KEYP="3p-dash-proj";
+let D=SAMPLE;
+try{const s=localStorage.getItem(KEY);if(s)D=JSON.parse(s)}catch(e){D=SAMPLE}
+let ON=new Set(D.projects.map(p=>p.id));
+try{const s=JSON.parse(localStorage.getItem(KEYP)||"null");if(Array.isArray(s)&&s.length)ON=new Set(s.filter(id=>D.projects.some(p=>p.id===id)))}catch(e){}
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=v=>{const a=Math.abs(v);return (v<0?"-":"")+"$"+(a>=1e6?(a/1e6).toFixed(2)+"M":a>=1e3?Math.round(a/1e3)+"K":Math.round(a))};
+const full=v=>"$"+Math.round(v).toLocaleString("en-US");
+const pdate=s=>{const [y,m,d]=String(s).split("-").map(Number);return new Date(y,m-1,d)};
+const fdate=s=>pdate(s).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+const days=s=>Math.round((pdate(s)-pdate(D.asOf))/864e5);
+const pname=id=>(D.projects.find(p=>p.id===id)||{name:id}).name;
+let JOBS=null; /* null = all jobs; else a Set of job codes this person may see */
+const inP=x=>{const id=x.proj??x.id;return ON.has(id)&&(!JOBS||JOBS.has(id))};
+const pct=a=>{const n=a.length;return n>1&&a[n-2]?(a[n-1]-a[n-2])/Math.abs(a[n-2])*100:0};
+const stPill=s=>{const m={"On track":"g","At risk":"b","Closing out":"y",Approved:"g",Submitted:"w",Draft:"n",Rejected:"b",Won:"g",Lost:"b",Sent:"w",Negotiating:"y",Drafting:"n"};return `<span class="st ${m[s]||"n"}">${esc(s)}</span>`};
+
+/* trend card: label, value, sub, series, goodWhenUp. Big figure, ribbed area chart along the bottom. */
+let kpiN=0;
+const smooth=P=>{let d=`M${P[0][0]},${P[0][1]}`;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],mx=((+a[0]+ +b[0])/2).toFixed(2);d+=` C${mx},${a[1]} ${mx},${b[1]} ${b[0]},${b[1]}`}return d};
+function kpi(l,v,c,ser,up=true){
+ let area="",chg="",bad=false;
+ if(ser&&ser.length>1){
+  const mn=Math.min(...ser),mx=Math.max(...ser),r=mx-mn||1,n=ser.length;
+  const pts=ser.map((s,i)=>[(i/(n-1)*100).toFixed(2),(6+(1-(s-mn)/r)*48).toFixed(2)]);
+  const ch=pct(ser),good=up?ch>=0:ch<=0,col=good?"var(--gold)":"var(--bad)";bad=!good;
+  chg=`<span class="d${good?"":" neg"}">${ch>=0?"▲":"▼"} ${Math.abs(ch).toFixed(0)}%</span>`;
+  const id="kg"+(++kpiN),sp=smooth(pts);
+  area=`<div class="area"><svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${col};stop-opacity:.32"/><stop offset="1" style="stop-color:${col};stop-opacity:0"/></linearGradient></defs><path d="${sp} L100,60 L0,60 Z" fill="url(#${id})"/><path d="${sp}" fill="none" style="stroke:${col}" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg></div>`;
+ }
+ return `<div class="card kpi"><span class="l">${esc(l)}</span><div class="vv"><span class="v${bad?" bad":""}">${esc(v)}${bad?'<span class="bang" title="Moving the wrong way"> !</span>':""}</span>${chg}</div>${c?`<span class="c">${c}</span>`:""}${area||'<div style="height:18px"></div>'}</div>`;
+}
+
+/* bar chart: grouped or stacked, optional goal line and below-goal dots */
+const charts={};
+function barChart(el,labels,series,opt={}){charts[el.id]={labels,series,opt};drawChart(el);ro.observe(el)}
+function drawChart(el){
+ const c=charts[el.id];if(!c||!el.clientWidth)return;
+ const {labels,series,opt}=c,W=el.clientWidth,H=opt.h||280,L=52,B=28,T=14;
+ const tot=labels.map((_,i)=>opt.stack?series.reduce((a,s)=>a+s.v[i],0):Math.max(...series.map(s=>s.v[i])));
+ let mx=Math.max(...tot,opt.goal||0)*1.12||1;
+ const mag=Math.pow(10,Math.floor(Math.log10(mx)));let tk=[1,2,2.5,5,10].map(m=>m*mag/2).find(t=>mx/t<=5)||mag;mx=Math.ceil(mx/tk)*tk;
+ const y=v=>T+(H-T-B)*(1-v/mx),bw=(W-L)/labels.length;
+ let g="";
+ for(let v=0;v<=mx+1e-9;v+=tk)g+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-10}" y="${y(v)+4}" text-anchor="end">${esc(opt.fmt?opt.fmt(v):v)}</text>`;
+ const every=Math.ceil(labels.length/Math.max(1,Math.floor((W-L)/52)));
+ labels.forEach((lb,i)=>{
+  const cx=L+i*bw+bw/2,w=Math.min(26,bw*0.55);
+  g+=`<rect x="${cx-w/2}" y="${T}" width="${w}" height="${H-T-B}" fill="#fff" fill-opacity=".02"/>`;
+  if(opt.stack){let acc=0;series.forEach((s,k)=>{g+=`<rect x="${cx-w/2}" y="${y(acc+s.v[i])}" width="${w}" height="${Math.max(0,y(acc)-y(acc+s.v[i]))}" fill="${s.c}"/>`;acc+=s.v[i]})}
+  else{const sw=w/series.length;series.forEach((s,k)=>{g+=`<rect x="${cx-w/2+k*sw}" y="${y(s.v[i])}" width="${sw-(series.length>1?2:0)}" height="${y(0)-y(s.v[i])}" fill="${s.c}" rx="3"/>`})}
+  if(opt.goal&&series[0].v[i]<opt.goal&&!(D.partialLast&&i===labels.length-1))g+=`<rect x="${cx-4}" y="${y(series[0].v[i])-14}" width="8" height="8" fill="var(--bad)" transform="rotate(45 ${cx} ${y(series[0].v[i])-10})"/>`;
+  if(i%every===0)g+=`<text x="${cx}" y="${H-6}" text-anchor="middle">${esc(String(lb))}</text>`;
+  g+=`<rect class="hit" data-i="${i}" x="${L+i*bw}" y="${T}" width="${bw}" height="${H-T-B}" fill="transparent"/>`;
+ });
+ const gl=opt.goal||opt.line;
+ if(gl){const gy=y(gl),col=opt.goal?"var(--gold2)":"var(--bad)";g+=`<line x1="${L}" x2="${W}" y1="${gy}" y2="${gy}" stroke="${col}" stroke-width="2" stroke-dasharray="8 4"/>`;
+  if(opt.goal){const gx=L+bw*2.5;g+=`<rect x="${gx-24}" y="${gy-11}" width="48" height="22" rx="6" fill="var(--gold)"/><text x="${gx}" y="${gy+4}" text-anchor="middle" style="fill:#000;font-weight:700">Goal</text>`}}
+ el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}">${g}</svg><div class="tip" hidden></div>`;
+ const tip=el.querySelector(".tip");
+ el.querySelectorAll(".hit").forEach(r=>{
+  r.addEventListener("mouseenter",()=>{const i=+r.dataset.i;tip.hidden=false;
+   tip.innerHTML=`<b>${esc(labels[i])}</b>`+series.map(s=>`<div>${esc(s.n)}: ${esc(opt.tipFmt?opt.tipFmt(s.v[i]):s.v[i].toLocaleString())}</div>`).join("")+(opt.extra?opt.extra(i):"");
+   const x=L+i*bw+bw/2;tip.style.left=Math.min(Math.max(0,x-80),W-180)+"px";tip.style.top="0px"});
+  r.addEventListener("mouseleave",()=>tip.hidden=true)});
+}
+const ro=new ResizeObserver(es=>es.forEach(e=>drawChart(e.target)));
+
+function side(){
+ const mine=D.projects.filter(p=>!JOBS||JOBS.has(p.id)),pr=D.projects.filter(inP),sc={"On track":"var(--good)","At risk":"var(--bad)","Closing out":"var(--gold)"};
+ $("jCount").textContent=pr.length+" of "+mine.length+" shown";
+ $("pC").textContent=money(pr.reduce((a,p)=>a+p.contract,0));
+ $("pS").textContent=money(pr.reduce((a,p)=>a+p.spent,0));
+ $("pO").textContent=pr.reduce((a,p)=>a+p.crew.mech+p.crew.elec,0);
+ $("tgs").innerHTML=mine.map(p=>{const d=Math.round((p.mech+p.elec)/2);return `<button type="button" class="job" data-id="${esc(p.id)}" aria-pressed="${ON.has(p.id)}" style="--sc:${sc[p.status]||"var(--muted)"}"><span class="jt"><span class="jid">${esc(p.id)}</span><span class="tick" aria-hidden="true"></span></span><span class="jn">${esc(p.name)}</span><span class="jm">${esc(p.city)} · ${esc(p.status)}</span><span class="jb"><span class="bar"><i style="width:${d}%"></i></span><b>${d}%</b></span></button>`}).join("");
+}
+$("tgs").addEventListener("click",e=>{const b=e.target.closest(".job");if(!b)return;const id=b.dataset.id;ON.has(id)?ON.delete(id):ON.add(id);save();render()});
+$("allBtn").addEventListener("click",()=>{ON=new Set(D.projects.map(p=>p.id));save();render()});
+$("noneBtn").addEventListener("click",()=>{ON=new Set();save();render()});
+const save=()=>{try{localStorage.setItem(KEYP,JSON.stringify([...ON]))}catch(e){}};
+
+function render(){
+ side();
+ const pr=D.projects.filter(inP),T=D.trends||{};
+ const ytdR=D.revenue.reduce((a,b)=>a+b,0)*1000,ytdC=D.cost.reduce((a,b)=>a+b,0)*1000;
+ const margins=D.revenue.map((r,i)=>(r-D.cost[i])/r*100);
+ const done=D.revenue.length-(D.partialLast?1:0),rv=D.revenue.slice(0,done),mgS=margins.slice(0,done);
+ const backlog=pr.reduce((a,p)=>a+p.contract*(1-(p.mech+p.elec)/200),0);
+ const arT=D.ar.reduce((a,b)=>a+b.v,0),apL=D.ap.filter(inP),apT=apL.reduce((a,b)=>a+b.amt,0);
+ const cos=D.cos.filter(inP),coPend=cos.filter(c=>c.status==="Submitted"||c.status==="Draft");
+ const qs=D.quotes,qOpen=qs.filter(q=>!["Won","Lost"].includes(q.stage));
+ const won=qs.filter(q=>q.stage==="Won"),lost=qs.filter(q=>q.stage==="Lost");
+ $("nCO").textContent=coPend.length||"";$("nQ").textContent=qOpen.length||"";
+ $("asof").textContent="As of "+fdate(D.asOf);$("yr").textContent=D.asOf.slice(0,4);
+ const mg=(ytdR-ytdC)/ytdR*100;
+
+ /* overview */
+ const fin=!ME||!!(ACC&&ACC.showMoney);
+ $("ovRevCard").hidden=!fin;document.querySelectorAll(".jtot .fin").forEach(e=>e.hidden=!fin);$("ovNotesCard").className="card "+(fin?"s4":"s12");
+ const coOk=!ME||allowed().has("change-orders"),avg0=pr.length?pr.reduce((a,p)=>a+(p.mech+p.elec)/2,0)/pr.length:0,coK=coOk?kpi("Pending COs",money(coPend.reduce((a,c)=>a+c.amt,0)),coPend.length+" awaiting approval",T.coPending,false):"";
+ $("ovK").innerHTML=fin?kpi("Revenue YTD",money(ytdR),"Last full month vs month before",rv)+kpi("Gross margin",mg.toFixed(1)+"%","Revenue less job cost",mgS)+kpi("Backlog",money(backlog),pr.length+" projects selected",T.backlog)+coK
+  :kpi("Average complete",avg0.toFixed(0)+"%",pr.length+" projects selected")+kpi("On site today",String(pr.reduce((a,p)=>a+p.crew.mech+p.crew.elec,0)),"mechanical and electrical")+coK;
+ barChart($("ovRev"),D.months,[{n:"Revenue",c:"var(--gold)",v:D.revenue}],{goal:D.monthlyGoal,h:330,fmt:v=>"$"+v+"K",tipFmt:v=>"$"+v.toLocaleString()+"K",extra:i=>(D.partialLast&&i===D.months.length-1?'<div>Month to date</div>':'')+`<div>Cost: $${D.cost[i].toLocaleString()}K</div><div>Margin: ${margins[i].toFixed(1)}%</div>`});
+ $("ovNotes").innerHTML=(D.notes||[]).filter(inP).map(n=>`<div class="note${n.hi?" hi":""}"><span class="ic">${esc(n.who)}</span><div class="bub">${esc(n.t)}<small>${esc(pname(n.proj))} · ${fdate(n.at)}</small></div></div>`).join("")||`<div class="msg">No notes for these projects.</div>`;
+ const scol={"On track":"var(--good)","At risk":"var(--bad)","Closing out":"var(--gold)"},cM=Math.max(1,...pr.map(p=>p.contract));
+ const tsp=(a,col)=>{if(!a||a.length<2)return"";const mn=Math.min(...a),mx=Math.max(...a),r=mx-mn||1,sm=smooth(a.map((s,i)=>[(i/(a.length-1)*100).toFixed(1),(3+(1-(s-mn)/r)*20).toFixed(1)]));return `<svg class="tsp" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="${sm} L100,26 L0,26 Z" style="fill:${col}" fill-opacity=".12"/><path d="${sm}" fill="none" style="stroke:${col}" stroke-width="1.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`};
+ $("ovPrg").innerHTML=pr.length?`<thead><tr><th>Job</th>${fin?"<th>Contract</th>":""}<th>Complete</th><th>Vs plan</th><th>Last 8 weeks</th></tr></thead><tbody>`+pr.map(p=>{const d=Math.round((p.mech+p.elec)/2),df=d-p.plan,ok=df>=-2,col=ok?"var(--gold)":"var(--bad)";return `<tr><td><span class="dot" style="--sc:${scol[p.status]||"var(--muted)"}"></span><b class="pid">${esc(p.id)}</b> <span class="pnm">${esc(p.name)}</span></td>${fin?`<td><div class="ib"><span>${full(p.contract)}</span><i style="width:${p.contract/cM*100}%"></i></div></td>`:""}<td><div class="ib"><span>${d}% <small>of ${p.plan}% plan</small></span><i style="width:${d}%"></i><b style="left:${p.plan}%"></b></div></td><td><span class="chg ${ok?"up":"dn"}"><span class="ci" aria-hidden="true">${df>=0?"▲":"▼"}</span>${df>0?"+":""}${df} pts</span></td><td>${tsp(p.hist,col)}</td></tr>`}).join("")+"</tbody>":`<tbody><tr><td class="msg">Turn on a job in the menu.</td></tr></tbody>`;
+
+ /* financials */
+ $("fiK").innerHTML=kpi("Revenue YTD",money(ytdR),"Job cost "+money(ytdC),rv)+kpi("Gross profit",money(ytdR-ytdC),mg.toFixed(1)+"% margin",mgS)+kpi("Receivables",money(arT),money(arT-D.ar[0].v)+" past due",T.ar,false)+kpi("Cash on hand",money(D.cash),"Payables open "+money(apT),T.cash);
+ barChart($("fiRev"),D.months,[{n:"Revenue",c:"var(--gold)",v:D.revenue},{n:"Cost",c:"#6f6f77",v:D.cost}],{fmt:v=>"$"+v+"K",tipFmt:v=>"$"+v.toLocaleString()+"K"});
+ const arM=Math.max(...D.ar.map(a=>a.v));
+ $("fiAR").innerHTML=D.ar.map((a,i)=>`<div class="row" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto"><div>${esc(a.b)}</div><div class="bar"><i class="${i>=3?"over":""}" style="width:${a.v/arM*100}%"></i></div><div class="fig">${money(a.v)}</div></div>`).join("");
+ $("fiBud").innerHTML=pr.map(p=>{const s=p.spent/p.contract*100,c=p.committed/p.contract*100,d=(p.mech+p.elec)/2,over=s>d+8;return `<div class="row"><div>${esc(p.name)}<small>Contract ${full(p.contract)}</small></div><div class="bar"><i class="${over?"over":""}" style="width:${s}%"></i><i class="p" style="left:${s}%;width:${c}%"></i><b style="left:${d}%"></b></div><div class="fig">${s.toFixed(0)}% spent <span>· ${d.toFixed(0)}% done</span></div></div>`}).join("");
+ $("fiAP").innerHTML=`<thead><tr><th>Vendor</th><th>Project</th><th>Invoice</th><th>Due</th><th class="r">Amount</th></tr></thead><tbody>`+[...apL].sort((a,b)=>a.due<b.due?-1:1).map(a=>{const dd=days(a.due);return `<tr><td>${esc(a.vendor)}</td><td>${esc(pname(a.proj))}</td><td>${esc(a.inv)}</td><td>${fdate(a.due)} ${dd<0?`<span class="st b">${-dd}d late</span>`:""}</td><td class="r">${full(a.amt)}</td></tr>`}).join("")+`<tr><td><b>Total</b></td><td></td><td></td><td></td><td class="r"><b>${full(apT)}</b></td></tr></tbody>`;
+
+ /* progress */
+ const avg=pr.length?pr.reduce((a,p)=>a+(p.mech+p.elec)/2,0)/pr.length:0;
+ $("prK").innerHTML=kpi("Average complete",avg.toFixed(0)+"%",pr.length+" projects")+kpi("Behind plan",String(pr.filter(p=>(p.mech+p.elec)/2<p.plan-5).length),"more than 5 points")+kpi("On site today",String(pr.reduce((a,p)=>a+p.crew.mech+p.crew.elec,0)),"mechanical and electrical");
+ $("prCards").innerHTML=pr.map(p=>{const d=Math.round((p.mech+p.elec)/2);return `<div class="card proj"><div class="t"><div><h3>${esc(p.name)}</h3><div class="msg">${esc(p.city)} · ${esc(p.pm)}</div></div><div class="pc">${d}%</div></div><div>${stPill(p.status)}</div>
+ <div class="rows"><div class="row" style="grid-template-columns:90px minmax(0,1fr) 44px"><div class="msg">Mechanical</div><div class="bar"><i style="width:${p.mech}%"></i><b style="left:${p.plan}%"></b></div><div class="fig">${p.mech}%</div></div><div class="row" style="grid-template-columns:90px minmax(0,1fr) 44px"><div class="msg">Electrical</div><div class="bar"><i style="width:${p.elec}%;background:#fff"></i><b style="left:${p.plan}%;background:var(--gold2)"></b></div><div class="fig">${p.elec}%</div></div></div>
+ <dl><div><dt>Contract</dt><dd>${money(p.contract)}</dd></div><div><dt>Spent</dt><dd>${money(p.spent)}</dd></div><div><dt>Crew</dt><dd>${p.crew.mech+p.crew.elec}</dd></div></dl></div>`}).join("");
+ $("prSow").innerHTML=D.sow.filter(inP).map(s=>`<div class="row"><div>${esc(s.item)}<small>${esc(pname(s.proj))} · ${esc(s.trade)}</small></div><div class="bar"><i class="${s.done<s.plan-5?"over":""}" style="width:${s.done}%"></i><b style="left:${s.plan}%"></b></div><div class="fig">${s.done}% <span>/ ${s.plan}%</span></div></div>`).join("");
+
+ /* change orders */
+ const appr=cos.filter(c=>c.status==="Approved");
+ $("coK").innerHTML=kpi("Approved value",money(appr.reduce((a,c)=>a+c.amt,0)),appr.length+" change orders")+kpi("Pending value",money(coPend.reduce((a,c)=>a+c.amt,0)),coPend.length+" draft or submitted",T.coPending,false)+kpi("Avg days open",coPend.length?String(Math.round(coPend.reduce((a,c)=>a-days(c.opened),0)/coPend.length)):"0","pending only")+kpi("Rejected",String(cos.filter(c=>c.status==="Rejected").length));
+ renderCO();
+ const coP=[...new Set(cos.map(c=>c.proj))],coM=Math.max(1,...coP.map(id=>cos.filter(c=>c.proj===id&&c.status!=="Rejected").reduce((a,c)=>a+c.amt,0)));
+ $("coBy").innerHTML=coP.map(id=>{const a=cos.filter(c=>c.proj===id&&c.status==="Approved").reduce((s,c)=>s+c.amt,0),p=cos.filter(c=>c.proj===id&&(c.status==="Submitted"||c.status==="Draft")).reduce((s,c)=>s+c.amt,0);return `<div class="row"><div>${esc(pname(id))}</div><div class="bar"><i style="width:${a/coM*100}%"></i><i class="p" style="left:${a/coM*100}%;width:${p/coM*100}%"></i></div><div class="fig">${money(a)} <span>+ ${money(p)} pending</span></div></div>`}).join("");
+
+ /* quotes */
+ const winR=won.length+lost.length?won.length/(won.length+lost.length)*100:0;
+ $("qK").innerHTML=kpi("Open pipeline",money(qOpen.reduce((a,q)=>a+q.amt,0)),qOpen.length+" quotes",T.pipeline)+kpi("Won this quarter",money(won.reduce((a,q)=>a+q.amt,0)),won.length+" quotes")+kpi("Win rate",winR.toFixed(0)+"%","won vs lost",T.winRate)+kpi("Due this week",String(qOpen.filter(q=>days(q.due)>=0&&days(q.due)<=7).length));
+ const stages=["Drafting","Sent","Negotiating","Won","Lost"],sv=stages.map(s=>qs.filter(q=>q.stage===s)),sM=Math.max(1,...sv.map(l=>l.reduce((a,q)=>a+q.amt,0)));
+ $("qF").innerHTML=stages.map((s,i)=>{const t=sv[i].reduce((a,q)=>a+q.amt,0);return `<div class="fr"><div>${s}</div><div class="bar"><i class="${s==="Lost"?"over":""}" style="width:${t/sM*100}%;${s==="Drafting"||s==="Sent"?"opacity:.7":""}"></i></div><div class="fig"><b>${money(t)}</b> <span>· ${sv[i].length}</span></div></div>`}).join("");
+ const due=qOpen.filter(q=>days(q.due)>=0&&days(q.due)<=14).sort((a,b)=>a.due<b.due?-1:1);
+ $("qDue").innerHTML=due.length?due.map(q=>`<div class="ms"><span class="d">${fdate(q.due)}</span><span class="m">${esc(q.client)}<small>${esc(q.scope)} · ${money(q.amt)}</small></span>${stPill(q.stage)}</div>`).join(""):`<div class="msg">No quotes due in the next two weeks.</div>`;
+ renderQ();
+
+ /* hours */
+ const hrs=D.weeks.map((_,i)=>D.mechHrs[i]+D.elecHrs[i]),last=hrs[hrs.length-1];
+ $("hK").innerHTML=kpi("Hours last week",last.toLocaleString(),`budget ${D.weeklyBudget.toLocaleString()} / week`,hrs,false)+kpi("Install hours used",Math.round(D.hoursUsed/D.hoursBudget*100)+"%",D.hoursUsed.toLocaleString()+" of "+D.hoursBudget.toLocaleString())+kpi("Weeks over budget",String(hrs.filter(h=>h>D.weeklyBudget).length),"last "+hrs.length+" weeks")+kpi("On site today",String(pr.reduce((a,p)=>a+p.crew.mech+p.crew.elec,0)),"selected projects");
+ barChart($("hChart"),D.weeks,[{n:"Mechanical",c:"var(--gold)",v:D.mechHrs},{n:"Electrical",c:"#fff",v:D.elecHrs}],{stack:true,line:D.weeklyBudget,fmt:v=>v>=1000?(v/1000)+"k":v});
+ const mM=Math.max(1,...D.projects.map(p=>p.crew.mech+p.crew.elec));
+ $("hMan").innerHTML=pr.map(p=>`<div class="row"><div>${esc(p.name)}</div><div class="bar"><i style="width:${p.crew.mech/mM*100}%"></i><i style="left:${p.crew.mech/mM*100}%;width:${p.crew.elec/mM*100}%;background:#fff;border-radius:0 5px 5px 0"></i></div><div class="fig">${p.crew.mech} mech <span>· ${p.crew.elec} elec</span></div></div>`).join("");
+
+ /* schedule */
+ $("sMs").innerHTML=D.milestones.filter(inP).map(m=>{const dd=days(m.d);return `<div class="ms"><span class="d">${fdate(m.d)}</span><span class="m">${esc(m.m)}<small>${esc(pname(m.proj))} · ${dd<0?-dd+" days ago":dd===0?"today":"in "+dd+" days"}</small></span>${stPill(m.st)}</div>`}).join("")||`<div class="msg">No milestones for these projects.</div>`;
+
+ /* rentals */
+ const rl=D.rentals.filter(inP),mo=rl.reduce((a,r)=>a+r.rate*r.qty,0);
+ $("rK").innerHTML=kpi("Monthly rental cost",money(mo),rl.reduce((a,r)=>a+r.qty,0)+" units on rent")+kpi("Longest on rent",rl.length?Math.max(...rl.map(r=>-days(r.start)))+" days":"—");
+ $("rT").innerHTML=`<thead><tr><th>Equipment</th><th>Project</th><th>Vendor</th><th>On rent since</th><th class="r">Qty</th><th class="r">Per month</th></tr></thead><tbody>`+rl.map(r=>`<tr><td>${esc(r.eq)}</td><td>${esc(pname(r.proj))}</td><td>${esc(r.vendor)}</td><td>${fdate(r.start)} <span class="msg">(${-days(r.start)}d)</span></td><td class="r">${r.qty}</td><td class="r">${full(r.rate*r.qty)}</td></tr>`).join("")+`</tbody>`;
+ /* ---------- live QuickBooks numbers (replace the sample figures when available) ---------- */
+ const F=LIVE;
+ if(F&&fin){
+  const S=a=>a.reduce((x,y)=>x+y,0),n=F.months.length,done=Math.max(1,n-(F.partialLast?1:0));
+  const rev=F.revenue,cst=F.cost,lR=S(rev),lC=S(cst),rS=rev.slice(0,done),mS=rS.map((r,i)=>r?(r-cst[i])/r*100:0),lM=lR?(lR-lC)/lR*100:0;
+  $("ovK").innerHTML=kpi("Revenue YTD",money(lR),"From QuickBooks",rS)+kpi("Gross margin",lM.toFixed(1)+"%","Revenue less job cost",mS)+kpi("Backlog",money(backlog),pr.length+" projects selected",T.backlog)+coK;
+  barChart($("ovRev"),F.months,[{n:"Revenue",c:"var(--gold)",v:rev.map(v=>Math.round(v/1000))}],{h:330,fmt:v=>"$"+v+"K",tipFmt:v=>"$"+v.toLocaleString()+"K",extra:i=>`<div>Cost: $${Math.round(cst[i]/1000).toLocaleString()}K</div><div>Margin: ${rev[i]?((rev[i]-cst[i])/rev[i]*100).toFixed(1):"0"}%</div>`+(F.partialLast&&i===n-1?"<div>Month to date</div>":"")});
+  $("yr").textContent=String(F.asOf).slice(0,4);
+ }
+ const fsrc=$("fiSrc");
+ if(F){
+  const sel=j=>!j.job||!D.projects.some(p=>p.id===j.job)||ON.has(j.job);
+  const jobs=F.jobs.filter(sel),S=a=>a.reduce((x,y)=>x+y,0),n=F.months.length,done=Math.max(1,n-(F.partialLast?1:0));
+  const rev=F.revenue,cst=F.cost,yR=S(rev),yC=S(cst),rS=rev.slice(0,done),mS=rS.map((r,i)=>r?(r-cst[i])/r*100:0);
+  const arT=S(F.ar.map(a=>a.v)),past=arT-(F.ar[0]?F.ar[0].v:0),apT=S(F.ap.map(a=>a.amt));
+  $("fiK").innerHTML=kpi("Revenue YTD",money(yR),"Job cost "+money(yC),rS)+kpi("Gross profit YTD",money(yR-yC),(yR?((yR-yC)/yR*100).toFixed(1):"0")+"% margin",mS)+kpi("Receivables",money(arT),money(past)+" past due")+(F.cash!=null?kpi("Cash in bank",money(F.cash),"Open bills "+money(apT)):kpi("Open bills",money(apT),F.ap.length+" bills on your jobs"));
+  barChart($("fiRev"),F.months,[{n:"Revenue",c:"var(--gold)",v:rev.map(v=>Math.round(v/1000))},{n:"Cost",c:"#6f6f77",v:cst.map(v=>Math.round(v/1000))}],{fmt:v=>"$"+v+"K",tipFmt:v=>"$"+v.toLocaleString()+"K"});
+  const aM=Math.max(1,...F.ar.map(a=>a.v));
+  $("fiAR").innerHTML=F.ar.map((a,i)=>`<div class="row" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto"><div>${esc(a.b)}</div><div class="bar"><i class="${i>=3?"over":""}" style="width:${a.v/aM*100}%"></i></div><div class="fig">${money(a.v)}</div></div>`).join("");
+  const jM=Math.max(1,...jobs.map(j=>j.life.income));
+  $("fiJobs").innerHTML=jobs.length?`<thead><tr><th>Job</th><th>Revenue to date</th><th class="r">Cost to date</th><th class="r">Margin</th><th class="r">This year</th><th class="r">Open invoices</th><th>Monthly revenue</th></tr></thead><tbody>`+jobs.map(j=>{const m=j.life.income?(j.life.income-j.life.cost)/j.life.income*100:0,good=m>=10;return `<tr><td><b>${esc(j.jobName||j.name)}</b>${j.jobName&&j.jobName!==j.name?`<br><span class="msg">${esc(j.name)}</span>`:""}${!j.job&&F.scope==="company"?' <span class="st n">Not matched</span>':""}</td><td><div class="ib"><span>${full(j.life.income)}</span><i style="width:${j.life.income/jM*100}%"></i></div></td><td class="r">${full(j.life.cost)}</td><td class="r"><span class="chg ${good?"up":"dn"}"><span class="ci" aria-hidden="true">${good?"▲":"▼"}</span>${m.toFixed(1)}%</span></td><td class="r">${money(j.ytd.income)}</td><td class="r">${j.openInvoices?full(j.openInvoices):"—"}</td><td>${tsp(j.monthly.income,good?"var(--gold)":"var(--bad)")}</td></tr>`}).join("")+"</tbody>":`<tbody><tr><td class="msg">${F.scope==="jobs"?"None of your jobs are matched to a QuickBooks project yet. Ask an admin to match them in Settings.":"No QuickBooks projects found."}</td></tr></tbody>`;
+  const jn=id=>{const j=F.jobs.find(x=>x.job===id||x.qboId===id);return j?(j.jobName||j.name):id||"—"};
+  $("fiAP").innerHTML=`<thead><tr><th>Vendor</th><th>Job</th><th>Bill</th><th>Due</th><th class="r">Amount</th></tr></thead><tbody>`+[...F.ap].sort((a,b)=>(a.due||"")<(b.due||"")?-1:1).map(a=>{const dd=a.due?Math.round((pdate(a.due)-pdate(F.asOf))/864e5):0;return `<tr><td>${esc(a.vendor)}</td><td>${esc(a.qboId?jn(a.qboId):"Overhead")}</td><td>${esc(a.inv||"—")}</td><td>${a.due?fdate(a.due):"—"} ${dd<0?`<span class="st b">${-dd}d late</span>`:""}</td><td class="r">${full(a.amt)}</td></tr>`}).join("")+`<tr><td><b>Total</b></td><td></td><td></td><td></td><td class="r"><b>${full(apT)}</b></td></tr></tbody>`;
+  $("fiAPT").textContent="Open bills";$("fiJobsCard").hidden=false;$("fiBudCard").hidden=true;
+  fsrc.hidden=false;fsrc.className="srcbar live";fsrc.innerHTML=`<span class="dotl"></span>Live from QuickBooks${F.companyName?" · "+esc(F.companyName):""} · synced ${ago(F.syncedAt)} · ${esc(String(F.basis||"").toLowerCase())} basis${F.scope==="jobs"?" · your jobs only":""}`;
+ }else{
+  $("fiAPT").textContent="Outstanding invoices";$("fiJobsCard").hidden=true;$("fiBudCard").hidden=false;
+  const why={"not-set-up":"QuickBooks isn't set up on the server yet.","not-connected":"QuickBooks isn't connected yet. An admin can connect it in Settings.","first-sync":"QuickBooks is connected. The first sync is running, so check back in a minute."}[LIVEWHY];
+  fsrc.hidden=!why&&!LIVEERR;fsrc.className="srcbar";fsrc.textContent=(LIVEERR?"Couldn't load QuickBooks numbers: "+LIVEERR:why||"")+" Showing sample numbers.";
+ }
+}
+
+let coF="All",qF="All";
+function segs(id,opts,cur,fn){$(id).innerHTML=opts.map(o=>`<button type="button" aria-pressed="${o===cur}" data-o="${esc(o)}">${esc(o)}</button>`).join("");$(id).onclick=e=>{const b=e.target.closest("button");if(b)fn(b.dataset.o)}}
+function renderCO(){
+ segs("coSeg",["All","Draft","Submitted","Approved","Rejected"],coF,o=>{coF=o;renderCO()});
+ const q=$("coQ").value.toLowerCase();
+ const l=D.cos.filter(inP).filter(c=>coF==="All"||c.status===coF).filter(c=>!q||(c.no+" "+c.desc+" "+pname(c.proj)).toLowerCase().includes(q));
+ $("coT").innerHTML=`<thead><tr><th>CO #</th><th>Project</th><th>Description</th><th>Opened</th><th>Status</th><th class="r">Value</th></tr></thead><tbody>`+(l.length?l.map(c=>`<tr><td>${esc(c.no)}</td><td>${esc(pname(c.proj))}</td><td>${esc(c.desc)}</td><td>${fdate(c.opened)}</td><td>${stPill(c.status)}</td><td class="r">${full(c.amt)}</td></tr>`).join(""):`<tr><td colspan="6" class="msg">No change orders match.</td></tr>`)+`</tbody>`;
+}
+function renderQ(){
+ segs("qSeg",["All","Drafting","Sent","Negotiating","Won","Lost"],qF,o=>{qF=o;renderQ()});
+ const l=D.quotes.filter(q=>qF==="All"||q.stage===qF);
+ $("qT").innerHTML=`<thead><tr><th>QUOTE #</th><th>Client</th><th>Scope</th><th>Estimator</th><th>Due</th><th>Stage</th><th class="r">Value</th></tr></thead><tbody>`+l.map(q=>`<tr><td>${esc(q.no)}</td><td>${esc(q.client)}</td><td>${esc(q.scope)}</td><td>${esc(q.owner)}</td><td>${fdate(q.due)}</td><td>${stPill(q.stage)}</td><td class="r">${full(q.amt)}</td></tr>`).join("")+`</tbody>`;
+}
+$("coQ").addEventListener("input",renderCO);
+
+const titles={overview:"Overview",financials:"Financials",progress:"Project progress","change-orders":"Change orders",quotes:"Quotes",hours:"Man hours",schedule:"Schedule",rentals:"Equipment rentals"};
+let route=function(){
+ const v=titles[location.hash.slice(1)]?location.hash.slice(1):"overview";
+ document.querySelectorAll(".view").forEach(s=>s.hidden=s.id!=="v-"+v);
+ document.querySelectorAll(".tabs a").forEach(a=>{a.classList.toggle("on",a.dataset.v===v);if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+ $("title").textContent=titles[v];$("own").hidden=v==="settings";document.title=titles[v]+" · 3Phase team dashboard";
+ document.querySelectorAll(".chart").forEach(drawChart);
+};
+window.addEventListener("hashchange",()=>route());
+/* left menu: collapses to a rail on wide screens, slides in as a drawer on small ones */
+const shell=$("shell"),mq=matchMedia("(max-width:900px)");
+let navCol=false;try{navCol=localStorage.getItem("3p-nav")==="1"}catch(e){}
+function navSync(){
+ const small=mq.matches,open=small?shell.classList.contains("open"):!navCol;
+ shell.classList.toggle("col",!small&&navCol);
+ $("ham").setAttribute("aria-expanded",String(open));$("ham").setAttribute("aria-label",open?"Hide menu":"Show menu");
+ $("scrim").hidden=!(small&&open);
+}
+const closeDrawer=()=>{if(shell.classList.contains("open")){shell.classList.remove("open");navSync()}};
+$("ham").addEventListener("click",()=>{if(mq.matches)shell.classList.toggle("open");else{navCol=!navCol;try{localStorage.setItem("3p-nav",navCol?"1":"0")}catch(e){}}navSync()});
+$("scrim").addEventListener("click",closeDrawer);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&shell.classList.contains("open")){closeDrawer();$("ham").focus()}});
+mq.addEventListener("change",()=>{shell.classList.remove("open");navSync()});
+window.addEventListener("hashchange",closeDrawer);
+navSync();
+
+
+$("ownT").value=JSON.stringify(D,null,1);
+$("ownA").addEventListener("click",()=>{try{const n=JSON.parse($("ownT").value);if(!n.projects||!n.months)throw new Error("missing projects or months");D=n;ON=new Set(D.projects.map(p=>p.id));try{localStorage.setItem(KEY,JSON.stringify(n))}catch(e){}save();render();route();$("ownM").textContent="Applied."}catch(e){$("ownM").textContent="Could not read that: "+e.message}});
+$("ownR").addEventListener("click",()=>{D=SAMPLE;ON=new Set(D.projects.map(p=>p.id));try{localStorage.removeItem(KEY)}catch(e){}save();$("ownT").value=JSON.stringify(D,null,1);render();route();$("ownM").textContent="Back to sample data."});
+
+/* ---------- sign-in and in-app access ---------- */
+/* The owner and admins decide what each person sees, on the Users tab. In the desktop app this is
+   checked and stored by the Rust side (SharePoint list); in a plain browser it is a preview. */
+titles.settings="Settings";
+let ME=null,ACC=null,MEMBERS=[];
+const ROLE_LABEL={Owner:"Owner",Admin:"Admin",User:"User"};
+const allowed=()=>new Set([...(ACC?ACC.tabs:[]),...(ACC?["settings"]:[])]);
+const api=window.dashboardAuth;
+/* preview stand-in for the Rust commands */
+const DEMO_OWNER="owner@example.com";
+let demoList=[{email:"pm.one@example.com",name:"Sample PM",role:"User",tabs:["overview","progress","change-orders","hours","schedule","rentals"],showMoney:false,jobs:["HOU3","DAL2"]},{email:"office.admin@example.com",name:"Sample Admin",role:"Admin",tabs:[],showMoney:true,jobs:[]}];
+const ALL_TABS=["overview","financials","progress","change-orders","quotes","hours","schedule","rentals"];
+const norm=e=>String(e||"").trim().toLowerCase();
+function demoAccess(email){
+ if(norm(email)===DEMO_OWNER)return{role:"Owner",tabs:ALL_TABS,showMoney:true,jobs:[],canManageUsers:true,canSetAdmins:true,store:"preview"};
+ const m=demoList.find(x=>norm(x.email)===norm(email));
+ if(!m)return{role:null,tabs:[],showMoney:false,jobs:[],canManageUsers:false,canSetAdmins:false,store:"preview"};
+ if(m.role==="Admin")return{role:"Admin",tabs:ALL_TABS,showMoney:true,jobs:[],canManageUsers:true,canSetAdmins:false,store:"preview"};
+ return{role:"User",tabs:m.tabs,showMoney:m.showMoney,jobs:m.jobs,canManageUsers:false,canSetAdmins:false,store:"preview"};
+}
+const demoApi={
+ getAccess:async()=>demoAccess(ME.username),
+ listMembers:async()=>{if(!demoAccess(ME.username).canManageUsers)throw"Only the owner or an admin can change who sees what.";return JSON.parse(JSON.stringify(demoList))},
+ saveMember:async m=>{const a=demoAccess(ME.username),old=demoList.find(x=>norm(x.email)===norm(m.email));
+  if(!a.canManageUsers)throw"Only the owner or an admin can change who sees what.";
+  if(!m.email.includes("@"))throw"That doesn't look like an email address.";
+  if(norm(m.email)===DEMO_OWNER)throw"The owner's access can't be changed.";
+  if((m.role==="Admin"||(old&&old.role==="Admin"))&&!a.canSetAdmins)throw"Only the owner can add, change or remove admins.";
+  demoList=demoList.filter(x=>norm(x.email)!==norm(m.email));demoList.push({...m,email:norm(m.email)})},
+ removeMember:async e=>{const a=demoAccess(ME.username),old=demoList.find(x=>norm(x.email)===norm(e));
+  if(!a.canManageUsers)throw"Only the owner or an admin can change who sees what.";
+  if(old&&old.role==="Admin"&&!a.canSetAdmins)throw"Only the owner can add, change or remove admins.";
+  demoList=demoList.filter(x=>norm(x.email)!==norm(e))}
+};
+const A=api||demoApi;
+/* preview stand-in for QuickBooks, so the live layout can be tried without a server */
+const DQ={configured:true,environment:"sandbox",connected:true,companyName:"Sample company",connectedBy:"owner@example.com",connectedAt:null,lastSyncAt:new Date(Date.now()-18*6e4).toISOString(),lastSyncError:null,syncing:false,syncMinutes:60};
+const DLINK={};
+function demoFin(){
+ if(!DQ.connected)return{source:"none",reason:"not-connected"};
+ const acc=demoAccess(ME.username),lim=acc.jobs&&acc.jobs.length?new Set(acc.jobs):null;
+ const projs=D.projects.map((p,i)=>({p,q:"q"+(i+1)}));
+ const link=x=>x.q in DLINK?DLINK[x.q]:x.p.id;
+ const jobs=projs.filter(x=>!lim||lim.has(link(x))).map((x,i)=>{const p=x.p,done=(p.mech+p.elec)/200,inc=Math.round(p.contract*done),c=Math.round(p.spent),mo=D.months.map((_,k)=>Math.round(inc/14*(0.7+0.5*Math.abs(Math.sin(k*1.3+i)))));return{qboId:x.q,job:link(x)||null,jobName:link(x)?(D.projects.find(y=>y.id===link(x))||{}).name||null:null,name:"Customer:"+p.name,kind:"project",life:{income:inc,cost:c,net:inc-c},ytd:{income:mo.reduce((a,b)=>a+b,0),cost:Math.round(mo.reduce((a,b)=>a+b,0)*c/Math.max(1,inc))},monthly:{income:mo,cost:mo.map(v=>Math.round(v*c/Math.max(1,inc)))},openInvoices:Math.round(p.contract*.03)}});
+ if(!lim)jobs.push({qboId:"q9",job:null,jobName:null,name:"Service calls",kind:"customer",life:{income:84000,cost:51000,net:33000},ytd:{income:31000,cost:19000},monthly:{income:D.months.map((_,k)=>2000+k*150),cost:D.months.map((_,k)=>1200+k*90)},openInvoices:0});
+ const ids=new Set(jobs.map(j=>j.job));
+ return{source:"quickbooks",companyName:DQ.companyName,basis:"Accrual",asOf:D.asOf,syncedAt:DQ.lastSyncAt,scope:lim?"jobs":"company",months:D.months,partialLast:!!D.partialLast,
+  revenue:lim?D.months.map((_,k)=>jobs.reduce((a,j)=>a+j.monthly.income[k],0)):D.revenue.map(v=>v*1000),cost:lim?D.months.map((_,k)=>jobs.reduce((a,j)=>a+j.monthly.cost[k],0)):D.cost.map(v=>v*1000),
+  cash:lim?null:D.cash,ar:D.ar.map(a=>({b:a.b,v:lim?Math.round(a.v*jobs.length/D.projects.length):a.v})),ap:D.ap.filter(a=>!lim||ids.has(a.proj)).map(a=>({vendor:a.vendor,inv:a.inv,due:a.due,amt:a.amt,qboId:(projs.find(x=>x.p.id===a.proj)||{}).q||null,proj:a.proj})),jobs};
+}
+Object.assign(demoApi,{
+ getFinancials:async()=>demoFin(),
+ qboStatus:async()=>({...DQ}),
+ qboConnect:async()=>{DQ.connected=true;DQ.connectedBy=ME.username;DQ.lastSyncAt=new Date().toISOString()},
+ qboSync:async()=>{DQ.lastSyncAt=new Date().toISOString();return{...DQ}},
+ qboDisconnect:async()=>{DQ.connected=false;return{...DQ}},
+ qboProjects:async()=>({projects:D.projects.map((p,i)=>({id:"q"+(i+1),name:"Customer:"+p.name,displayName:p.name,isProject:true,isJob:true,job:("q"+(i+1)) in DLINK?DLINK["q"+(i+1)]:p.id,suggested:null})).concat([{id:"q9",name:"Service calls",displayName:"Service calls",isProject:false,isJob:true,job:DLINK.q9||null,suggested:null}]),jobs:D.projects.map(p=>({id:p.id,name:p.name}))}),
+ qboSaveLinks:async m=>{for(const k in m)DLINK[k]=m[k]||"";return{ok:true}}
+});
+/* ---------- QuickBooks: live financials and the Settings section ---------- */
+let LIVE=null,LIVEWHY=null,LIVEERR=null,QS=null,QP=null,qPoll=null;
+const ago=t=>{if(!t)return"never";const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"};
+async function loadLive(){
+ LIVE=null;LIVEWHY=null;LIVEERR=null;
+ if(ME&&ACC&&ACC.showMoney&&allowed().has("financials")&&A.getFinancials){
+  try{const f=await A.getFinancials();if(f&&f.source==="quickbooks")LIVE=f;else LIVEWHY=f&&f.reason||null}catch(e){LIVEERR=errText(e)}
+ }
+ render();route();
+}
+async function loadQbo(){
+ const box=$("qboBox");box.hidden=!(ACC&&ACC.canManageUsers&&A.qboStatus);if(box.hidden)return;
+ try{QS=await A.qboStatus()}catch(e){$("qbState").textContent="Couldn't check QuickBooks: "+errText(e);return}
+ drawQbo();if(QS.connected)loadQboProjects();else $("qbLinkCard").hidden=true;
+}
+function drawQbo(){
+ const s=QS||{};
+ $("qbEnv").textContent=s.environment==="production"?"Live company":"Sandbox (test data)";$("qbEnv").hidden=!s.configured;
+ $("qbState").innerHTML=!s.configured?"QuickBooks isn't set up on the server yet. The Intuit app keys go in the server settings on Render. The README has the steps."
+  :s.connected?`Connected to <b>${esc(s.companyName||"QuickBooks")}</b>${s.connectedBy?" by "+esc(s.connectedBy):""}. Last sync ${ago(s.lastSyncAt)}${s.syncing?" (syncing now)":""}. Numbers refresh every ${s.syncMinutes||60} minutes.`+(s.lastSyncError?`<span class="qerr">Last sync failed: ${esc(s.lastSyncError)}</span>`:"")
+  :"Not connected. Press Connect, then have a QuickBooks admin sign in and approve it in the browser window that opens.";
+ $("qbConn").hidden=!s.configured||!!s.connected;$("qbSync").hidden=!s.connected;$("qbDis").hidden=!s.connected;
+}
+$("qbConn").addEventListener("click",async()=>{
+ const b=$("qbConn");b.disabled=true;$("qbMsg").textContent="";
+ try{await A.qboConnect();$("qbMsg").textContent="Finish in the browser window that opened. A QuickBooks admin has to sign in and approve the connection. This page updates on its own.";
+  clearInterval(qPoll);let n=0;qPoll=setInterval(async()=>{n++;try{QS=await A.qboStatus()}catch(e){}if(QS&&QS.connected||n>60){clearInterval(qPoll);drawQbo();if(QS&&QS.connected){$("qbMsg").textContent="Connected.";loadQboProjects();loadLive()}}},5000)}
+ catch(e){$("qbMsg").textContent=errText(e)}
+ finally{b.disabled=false}
+});
+$("qbSync").addEventListener("click",async()=>{
+ const b=$("qbSync");b.disabled=true;$("qbMsg").textContent="Syncing with QuickBooks…";
+ try{QS=await A.qboSync();drawQbo();$("qbMsg").textContent=QS.lastSyncError?"":"Synced.";await loadLive();loadQboProjects()}
+ catch(e){$("qbMsg").textContent=errText(e)}
+ finally{b.disabled=false}
+});
+$("qbDis").addEventListener("click",async()=>{
+ const b=$("qbDis");
+ if(b.dataset.confirm!=="1"){b.dataset.confirm="1";b.textContent="Press again to disconnect";setTimeout(()=>{b.dataset.confirm="";b.textContent="Disconnect"},4000);return}
+ b.dataset.confirm="";b.textContent="Disconnect";b.disabled=true;
+ try{QS=await A.qboDisconnect();drawQbo();$("qbLinkCard").hidden=true;$("qbMsg").textContent="Disconnected. The copied numbers were removed from the server.";await loadLive()}
+ catch(e){$("qbMsg").textContent=errText(e)}
+ finally{b.disabled=false}
+});
+async function loadQboProjects(){
+ try{QP=await A.qboProjects()}catch(e){$("qbLMsg").textContent="Couldn't load QuickBooks projects: "+errText(e);return}
+ $("qbLinkCard").hidden=false;drawQboProjects();
+}
+function drawQboProjects(){
+ if(!QP)return;
+ const q=$("qbQ").value.trim().toLowerCase();
+ let list=QP.projects.filter(p=>p.isProject||p.isJob||p.job);
+ if(!list.length)list=QP.projects;
+ list=list.filter(p=>!q||p.name.toLowerCase().includes(q));
+ const opts=sel=>`<option value="">Not matched</option>`+QP.jobs.map(j=>`<option value="${esc(j.id)}"${String(j.id)===String(sel)?" selected":""}>${esc(j.name)}</option>`).join("");
+ $("qbT").innerHTML=list.length?`<thead><tr><th>QuickBooks</th><th>Dashboard job</th></tr></thead><tbody>`+list.map(p=>{const v=p.job||p.suggested||"";return `<tr><td>${esc(p.name)}<br><span class="msg">${p.isProject?"Project":p.isJob?"Sub-customer":"Customer"}</span></td><td><select data-q="${esc(p.id)}" aria-label="Dashboard job for ${esc(p.name)}">${opts(v)}</select>${!p.job&&p.suggested?' <span class="st y">Suggested</span>':""}</td></tr>`}).join("")+"</tbody>":`<tbody><tr><td class="msg">No QuickBooks projects${q?" match that search":" yet. They appear after the first sync"}.</td></tr></tbody>`;
+ $("qbLMsg").textContent="";
+}
+$("qbQ").addEventListener("input",drawQboProjects);
+$("qbSave").addEventListener("click",async()=>{
+ const m={};document.querySelectorAll("#qbT select[data-q]").forEach(s=>m[s.dataset.q]=s.value||null);
+ $("qbSave").disabled=true;$("qbLMsg").textContent="Saving…";
+ try{await A.qboSaveLinks(m);$("qbLMsg").textContent="Saved.";QP=await A.qboProjects();drawQboProjects();$("qbLMsg").textContent="Saved.";await loadLive()}
+ catch(e){$("qbLMsg").textContent=errText(e)}
+ finally{$("qbSave").disabled=false}
+});
+
+const errText=e=>String(e&&e.message||e);
+
+async function applyUser(u){
+ ME=u;ACC=null;
+ $("noAcc").hidden=true;
+ if(!u){LIVE=null;$("login").hidden=false;$("user").hidden=true;return}
+ try{ACC=await A.getAccess()}catch(e){lmsg("Couldn't load your access: "+errText(e),true);$("login").hidden=false;return}
+ if(!ACC.role){$("login").hidden=false;$("user").hidden=true;$("noAcc").hidden=false;$("signIn").hidden=true;return}
+ $("signIn").hidden=false;$("login").hidden=true;$("user").hidden=false;
+ const ini=(u.name||u.username||"?").split(/[\s.@]+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("");
+ $("uAv").textContent=ini;$("uName").textContent=u.name||u.username;$("uRole").textContent=ROLE_LABEL[ACC.role];$("uMail").textContent=u.username||"";
+ JOBS=ACC.jobs&&ACC.jobs.length?new Set(ACC.jobs):null;
+ const ok=allowed();
+ document.querySelectorAll(".tabs a").forEach(a=>a.hidden=!ok.has(a.dataset.v));
+ drawAccount();
+ $("usersBox").hidden=!ACC.canManageUsers;
+ $("uStore").hidden=ACC.store!=="local";
+ render();route();
+ if(ACC.canManageUsers)loadMembers();
+ loadQbo();loadLive();
+}
+const baseRoute=route;
+route=function(){const ok=ME&&ACC?allowed():null,v=location.hash.slice(1);
+ if(ok&&!ok.has(titles[v]?v:"overview")){const first=[...Object.keys(titles)].find(t=>ok.has(t));if(first&&v!==first){location.hash=first;return}}
+ baseRoute();const sp=document.querySelector(".sub .sample");if(sp)sp.hidden=location.hash.slice(1)==="financials"&&!!LIVE};
+
+/* Settings */
+function drawAccount(){
+ $("sAv").textContent=$("uAv").textContent;$("sName").textContent=ME.name||ME.username;$("sMail").textContent=ME.username||"";
+ $("sRole").textContent=ROLE_LABEL[ACC.role];$("sRole").className="rl "+ACC.role;
+ $("sWhat").textContent=ACC.role==="User"?"You can see: "+tabNames(ACC.tabs)+(ACC.showMoney?", with dollar figures":", without dollar figures")+(ACC.jobs&&ACC.jobs.length?". Jobs: "+ACC.jobs.join(", ")+".":". All jobs."):"You can see everything"+(ACC.canManageUsers?" and manage who sees what below.":".");
+}
+$("uSet").addEventListener("click",()=>{$("uMenu").hidden=true});
+/* Users */
+let JOBLIST=null;
+async function loadMembers(){
+ $("uErr").textContent="";
+ if(A.listJobs&&!JOBLIST){try{JOBLIST=await A.listJobs()}catch(e){JOBLIST=null}}
+ try{MEMBERS=await A.listMembers()}catch(e){$("uErr").textContent=errText(e);MEMBERS=[]}
+ drawMembers();
+}
+const tabNames=t=>t.map(x=>titles[x]||x).join(", ");
+function drawMembers(){
+ $("uNote").textContent=ACC.canSetAdmins?"You're the owner: you can add admins and users. Admins see everything and can manage users.":"You're an admin: you can add and change users. Only the owner can add or remove admins.";
+ const rows=[...MEMBERS].sort((a,b)=>(a.role===b.role?0:a.role==="Admin"?-1:1)||norm(a.email).localeCompare(norm(b.email)));
+ $("uT").innerHTML=`<thead><tr><th>Person</th><th>Role</th><th>Tabs</th><th>Dollars</th><th>Jobs</th><th></th></tr></thead><tbody>
+ <tr><td>Owner<br><span class="msg">Set on the server</span></td><td><span class="rl Owner">Owner</span></td><td>All</td><td>Yes</td><td>All</td><td></td></tr>`+
+ rows.map(m=>{const adm=m.role==="Admin",locked=adm&&!ACC.canSetAdmins;return `<tr><td>${esc(m.name||"—")}<br><span class="msg">${esc(m.email)}</span></td><td><span class="rl ${adm?"Admin":"User"}">${adm?"Admin":"User"}</span></td><td>${adm?"All":esc(tabNames(m.tabs||[]))||"None"}</td><td>${adm||m.showMoney?"Yes":"No"}</td><td>${adm||!(m.jobs||[]).length?"All":esc((m.jobs||[]).map(j=>(JOBLIST||[]).find(x=>String(x.id)===String(j))?.name||j).join(", "))}</td><td><div class="tact">${locked?'<span class="msg">Owner only</span>':`<button type="button" data-ed="${esc(m.email)}">Edit</button><button type="button" class="del" data-rm="${esc(m.email)}">Remove</button>`}</div></td></tr>`}).join("")+`</tbody>`;
+}
+let editing=null;
+function openEditor(m){
+ editing=m||null;
+ $("uEd").hidden=false;$("uEdT").textContent=m?"Edit "+(m.name||m.email):"Add person";
+ $("fEmail").value=m?m.email:"";$("fEmail").readOnly=!!m;$("fName").value=m?m.name||"":"";
+ $("fRole").value=m&&m.role==="Admin"?"Admin":"User";
+ $("fRole").querySelector('[value=Admin]').disabled=!ACC.canSetAdmins;
+ $("fTabs").innerHTML=ALL_TABS.map(t=>`<label class="chk"><input type="checkbox" value="${t}" ${!m||(m.tabs||[]).includes(t)?(m||t==="overview"?"checked":""):""}><span>${esc(titles[t])}</span></label>`).join("");
+ $("fMoney").checked=!!(m&&m.showMoney);
+ const jobs=m?m.jobs||[]:[];
+ $("fAllJobs").checked=!jobs.length;
+ const jl=JOBLIST||D.projects.map(p=>({id:p.id,name:p.id+" · "+p.name}));
+ $("fJobs").innerHTML=jl.map(p=>`<label class="chk"><input type="checkbox" value="${esc(p.id)}" ${jobs.includes(String(p.id))?"checked":""}><span>${esc(p.name)}</span></label>`).join("");
+ syncForm();$("fMsg").textContent="";
+ $("uEd").scrollIntoView({block:"start"});$("fEmail").readOnly?$("fName").focus():$("fEmail").focus();
+}
+function syncForm(){
+ const adm=$("fRole").value==="Admin";$("fPerm").disabled=adm;$("fPerm").style.opacity=adm?.4:1;
+ $("fJobs").style.display=$("fAllJobs").checked?"none":"";
+}
+$("fRole").addEventListener("change",syncForm);$("fAllJobs").addEventListener("change",syncForm);
+$("uAdd").addEventListener("click",()=>openEditor(null));
+$("fCancel").addEventListener("click",()=>{$("uEd").hidden=true});
+$("uT").addEventListener("click",async e=>{
+ const ed=e.target.closest("[data-ed]"),rm=e.target.closest("[data-rm]");
+ if(ed)openEditor(MEMBERS.find(m=>m.email===ed.dataset.ed));
+ if(rm){
+  if(rm.dataset.confirm!=="1"){rm.dataset.confirm="1";rm.textContent="Confirm";setTimeout(()=>{rm.dataset.confirm="";rm.textContent="Remove"},4000);return}
+  try{await A.removeMember(rm.dataset.rm);await loadMembers()}catch(err){$("uErr").textContent=errText(err)}
+ }
+});
+$("uForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const adm=$("fRole").value==="Admin";
+ const m={email:$("fEmail").value.trim(),name:$("fName").value.trim(),role:adm?"Admin":"User",
+  tabs:[...$("fTabs").querySelectorAll("input:checked")].map(i=>i.value),
+  showMoney:$("fMoney").checked,
+  jobs:$("fAllJobs").checked?[]:[...$("fJobs").querySelectorAll("input:checked")].map(i=>i.value)};
+ if(!adm&&!m.tabs.length){$("fMsg").textContent="Pick at least one tab.";return}
+ $("fSave").disabled=true;$("fMsg").textContent="Saving…";
+ try{await A.saveMember(m);$("uEd").hidden=true;await loadMembers();if(norm(m.email)===norm(ME.username))applyUser(ME)}
+ catch(err){$("fMsg").textContent=errText(err)}
+ finally{$("fSave").disabled=false}
+});
+
+$("uBtn").addEventListener("click",()=>{const o=$("uMenu").hidden;$("uMenu").hidden=!o;$("uBtn").setAttribute("aria-expanded",String(o))});
+document.addEventListener("click",e=>{if(!e.target.closest(".user")){$("uMenu").hidden=true;$("uBtn").setAttribute("aria-expanded","false")}});
+const lmsg=(t,err)=>{$("lMsg").textContent=t;$("lMsg").classList.toggle("err",!!err)};
+$("signIn").addEventListener("click",async()=>{
+ if(!api){lmsg("Pick who to preview as below.");return}
+ $("signIn").disabled=true;lmsg("Finish signing in with the browser window that opened…");
+ try{const u=await api.signIn();if(u){lmsg("");await applyUser(u)}else lmsg("Sign-in was cancelled.",true)}
+ catch(e){lmsg("Sign-in failed: "+errText(e),true)}
+ finally{$("signIn").disabled=false}
+});
+const doSignOut=async()=>{$("uMenu").hidden=true;if(api){try{await api.signOut()}catch(e){}}$("signIn").hidden=false;await applyUser(null);lmsg("You are signed out.")};
+$("signOut").addEventListener("click",doSignOut);$("noAccOut").addEventListener("click",doSignOut);
+render();route();
+if(api){$("own").style.display="none";api.getUser().then(u=>applyUser(u||null)).catch(()=>applyUser(null))}
+else{
+ $("demo").hidden=false;
+ const demo=[["Owner",DEMO_OWNER,"Sample Owner"],["Admin","office.admin@example.com","Sample Admin"],["User","pm.one@example.com","Sample PM"],["Not on the list","new.hire@example.com","Sample New Hire"]];
+ $("demoRoles").innerHTML=demo.map(d=>`<button type="button" data-e="${d[1]}" data-n="${d[2]}">${d[0]}</button>`).join("");
+ $("demoRoles").addEventListener("click",e=>{const b=e.target.closest("button");if(b)applyUser({name:b.dataset.n,username:b.dataset.e})});
+}
+}
+</script>
+</body>
+</html>
