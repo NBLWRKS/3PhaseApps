@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>3Phase team dashboard</title>
-<meta name="claude:search" content="A black and gold company dashboard for an electrical and mechanical conveyor installer, laid out with a collapsible left menu holding the logo and job list, a row of navigation boxes across the top, trend cards with sparklines, a monthly chart against a goal and a field notes panel. Tabs cover financials, project progress, change orders, quotes, man hours, schedule and equipment rentals. Works like an internal operations or senior management console.">
+<meta name="claude:search" content="A black and gold company dashboard for an electrical and mechanical conveyor installer, in a clean, professional style, laid out with a collapsible left menu holding the logo and job list, a row of navigation boxes across the top, trend cards with sparklines, a monthly chart against a goal and a field notes panel. Tabs cover financials, project progress, change orders, quotes, man hours, schedule and equipment rentals. Works like an internal operations or senior management console.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#070708;--top:#000;--card:#151517;--card2:#1d1d20;--line:#29292d;--ink:#fff;--muted:#a3a3ab;--gold:#d4a62a;--gold2:#f2c85b;--goldbg:rgba(212,166,42,.14);--good:#5fcf8f;--goodbg:rgba(95,207,143,.13);--bad:#ff7a6b;--badbg:rgba(255,122,107,.14);--warn:#f0a456;--warnbg:rgba(240,164,86,.14);--track:#26262a;--sh:0 12px 32px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.04) inset;--f:"Barlow",system-ui,"Segoe UI",sans-serif;--fc:"Barlow Condensed","Arial Narrow",system-ui,sans-serif}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
@@ -134,47 +134,6 @@ details p{color:var(--muted);font-size:14px;margin:10px 0}
 textarea{width:100%;min-height:180px;background:#000;border:1px solid var(--line);border-radius:10px;padding:10px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace}
 .btnrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .msg{color:var(--muted);font-size:14px}
-
-/* industrial */
-:root{--bg:#09090a;--card:#121214;--card2:#1a1a1d;--line:#2e2e33;--steel:#3a3a40}
-body{background-color:var(--bg);background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:32px 32px}
-.topbar{border-bottom:0;box-shadow:0 1px 0 var(--steel)}
-.topbar::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;background:repeating-linear-gradient(-45deg,var(--gold) 0 12px,#0a0a0a 12px 24px)}
-.tabs a{font-family:var(--fc);font-size:17px;letter-spacing:.06em;border-bottom-width:4px;padding:0 11px}
-.tabs a .n,.sample,.pill,.st,.segs button,input[type=search],.pbtn,textarea,.tip,.bar,.bar i,.fr .bar,.fr .bar i,.tg .sw,.tg .sw::after,.note .bub,.spk i,.kpi .d{border-radius:0!important}
-.wrap{padding-top:34px}
-.card{border-radius:0;border:1px solid var(--steel);box-shadow:0 14px 30px rgba(0,0,0,.6);clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));position:relative;background:linear-gradient(180deg,#151518,#101012)}
-.card::before,.card::after{content:"";position:absolute;width:5px;height:5px;background:#55555c;box-shadow:inset -1px -1px 0 #000}
-.card::before{top:9px;left:9px}.card::after{bottom:9px;right:9px}
-.card>details,summary{position:relative}
-.card h2{font:700 17px/1.1 var(--fc);letter-spacing:.12em;text-transform:uppercase}
-.card h2::before{content:"";display:inline-block;width:8px;height:8px;background:var(--gold);margin-right:10px;vertical-align:1px}
-.ttl{text-transform:uppercase;letter-spacing:.04em}
-.sub{border-bottom:2px solid var(--steel)}
-.av{border-radius:0;border:0;width:104px;height:104px;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);background:var(--gold);color:#000;box-shadow:none;font-size:28px}
-.side .nm,.proj h3{text-transform:uppercase;letter-spacing:.03em}
-.trio{border-block:1px dashed var(--steel)}
-.tg .sw{height:22px;background:#2a2a2e;border:1px solid var(--steel)}
-.tg .sw::after{top:2px;left:2px;width:16px;height:16px}
-.tg input:checked+.sw::after{transform:translateX(21px)}
-.pbtn{border-width:2px;font-family:var(--fc);font-size:16px;letter-spacing:.12em;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
-.pill{font-family:var(--fc);letter-spacing:.1em;font-size:14px}
-.st{font-family:var(--fc);letter-spacing:.06em;text-transform:uppercase;font-size:13.5px;border-left:3px solid currentColor}
-.kpi .v,.proj .pc,.trio b{letter-spacing:.01em}
-.kpi .d{padding:0 6px;background:rgba(95,207,143,.12)}.kpi .d.neg{background:rgba(255,122,107,.12)}
-.spk i{transform:translate(-50%,-50%) rotate(45deg);width:9px;height:9px}
-.bar{background:repeating-linear-gradient(90deg,#26262a 0 calc(10% - 2px),#1a1a1d calc(10% - 2px) 10%);height:12px}
-.note .ic{border-radius:0;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);border:0;background:var(--gold);color:#000}
-.note.hi .ic{background:var(--bad);color:#000}
-.note .bub{border-width:1px;border-left-width:3px}
-.note .bub::before{display:none}
-.chart .hit:hover{fill:rgba(212,166,42,.06)}
-th{font-family:var(--fc);font-size:14px;letter-spacing:.1em;border-bottom:2px solid var(--steel)}
-tbody tr:nth-child(even) td{background:rgba(255,255,255,.015)}
-.segs button{font-family:var(--fc);letter-spacing:.08em;text-transform:uppercase;font-size:14px}
-.side{position:sticky}
-@media(max-width:980px){.side{position:relative;top:0}}
-
 
 /* sign-in + user */
 .login{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background-color:var(--bg);background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:32px 32px}
@@ -332,6 +291,139 @@ tbody tr:nth-child(even) td{background:rgba(255,255,255,.015)}
 .kpi .v{white-space:nowrap}
 .kpi .vv{flex-wrap:wrap;row-gap:4px}
 @media(max-width:900px){.kpi .v{font-size:38px}}
+
+/* v9: sleek and professional. Inter, soft rounded cards, no stripes or chamfers. */
+:root{--f:"Inter",system-ui,"Segoe UI",sans-serif;--fc:"Inter",system-ui,"Segoe UI",sans-serif;--bg:#0a0a0b;--card:#141416;--card2:#1a1a1d;--line:rgba(255,255,255,.07);--steel:rgba(255,255,255,.09);--track:#242428;--muted:#9a9aa3;--gold:#d4a62a;--gold2:#e9c25a;--goldbg:rgba(212,166,42,.12);--r:14px}
+body{background:var(--bg);font-size:15px;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
+.tabs a.box,.nav h2,.jc,.jbtns button,.job .jid,.job .jn,.job .jb b,.jtot span,.jtot b,.pbtn,.pill,.st,.segs button,.mitem,.ut b,.rl,.tact button,.uform>label,.uform legend,.msbtn,.lbox h1,.acct b,.perf .pid,.proj h3,th,.card h2,.kpi .l,.ttl,.sub h1,summary,.chart text,.kpi .v,.proj .pc{letter-spacing:normal;text-transform:none}
+/* surfaces */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25)}
+.card h2{font:600 15px/1.3 var(--f);color:var(--ink)}
+.sub{border-bottom:0;align-items:end}
+.sub h1{font:600 28px/1.2 var(--f);letter-spacing:-.02em;margin:0 0 4px}
+.sub .asof{font-size:13px;padding-bottom:8px}
+.sample{border-radius:999px;font-size:12px;font-weight:500;padding:3px 10px}
+/* left menu */
+.nav{background:#0e0e10;border-right:1px solid var(--line)}
+.navlogo{border-bottom:1px solid var(--line);min-height:73px;padding:12px 20px}
+.navlogo img{width:160px}
+.nav h2{font:600 12px/1 var(--f);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.nav h2::before{display:none}
+.jc{font:500 12px/1 var(--f);color:var(--muted)}
+.jbtns button{min-height:34px;border:1px solid var(--line);border-radius:8px;background:transparent;font:500 13px/1 var(--f);color:var(--muted)}
+.jbtns button:hover{border-color:rgba(255,255,255,.2);color:var(--ink)}
+.jobs{gap:4px}
+.job{border:1px solid transparent;border-left:1px solid transparent;border-radius:10px;background:transparent;padding:10px 12px;opacity:.55;gap:3px}
+.job[aria-pressed=true]{opacity:1;background:rgba(255,255,255,.035);border-color:var(--line)}
+.job:hover{opacity:1;border-color:rgba(255,255,255,.14)}
+.job .jid{font:600 12px/1 var(--f);color:var(--gold2);display:flex;align-items:center;gap:8px}
+.job .jid::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--sc)}
+.job .jn{font:500 14.5px/1.3 var(--f)}
+.job .jm{font-size:12.5px}
+.job .tick{width:16px;height:16px;border-radius:4px;border:1.5px solid rgba(255,255,255,.25)}
+.job .jb b{font:600 13px/1 var(--f)}
+.job .jb .bar{height:4px}
+.jtot{border:1px solid var(--line);border-radius:10px;background:transparent}
+.jtot div+div{border-left:1px solid var(--line)}
+.jtot span{font:500 11.5px/1 var(--f);color:var(--muted)}
+.jtot b{font:600 16px/1.2 var(--f)}
+.shell.col .navlogo::after{content:"3P";font:700 16px/1 var(--f);clip-path:none;border-radius:10px;width:40px;height:40px}
+.shell.col .nav h2{font-size:11px}
+.shell.col .job{padding:8px 2px}
+.shell.col .job .jid{font-size:12px;flex-direction:column;gap:5px}
+/* top bar and page boxes */
+.topbar{background:rgba(10,10,11,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);box-shadow:none;min-height:73px}
+.topbar::after{display:none}
+.ham{border-radius:10px;border-color:var(--line);background:transparent;color:var(--ink);width:42px;height:42px}
+.ham:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.16)}
+.tabs{gap:6px;padding:10px 2px}
+.tabs a.box{clip-path:none;border-radius:10px;height:56px;gap:5px;border:1px solid var(--line);background:var(--card);font:500 12.5px/1.1 var(--f);color:var(--muted);transition:background .15s,border-color .15s,color .15s}
+.tabs a.box svg{color:var(--muted);width:20px;height:20px}
+.tabs a.box:hover{color:var(--ink);border-color:rgba(255,255,255,.16)}
+.tabs a.box:hover svg{color:var(--ink)}
+.tabs a.box.on{background:var(--goldbg);border-color:rgba(212,166,42,.55);color:var(--ink)}
+.tabs a.box.on svg{color:var(--gold2)}
+.tabs a.box .n{top:5px;left:auto;right:6px;border-radius:999px;font:600 10.5px/1 var(--f);padding:3px 6px;min-width:18px;text-align:center}
+.tabs a.box.on .n{background:var(--gold);color:#000}
+.user>button{border-radius:999px;border-color:var(--line);padding:4px 14px 4px 4px}
+.user>button:hover{border-color:rgba(255,255,255,.2)}
+.uav{clip-path:none;border-radius:50%;font:600 13px/1 var(--f)}
+.ut b{font:600 14px/1.2 var(--f)}
+.ut small{color:var(--muted)}
+.umenu{border-radius:12px;border-color:var(--line);background:#151518}
+.mitem{border-radius:8px;border-color:var(--line);font:500 14px/1 var(--f)}
+@media(prefers-reduced-motion:reduce){.tabs a.box{transition:none}}
+/* KPI */
+.kpis{gap:16px}
+.kpi{padding-top:18px}
+.kpi .l{font:500 13px/1.2 var(--f);color:var(--muted)}
+.kpi .vv{margin-top:10px;align-items:center}
+.kpi .v{font:600 32px/1.1 var(--f);letter-spacing:-.02em}
+.kpi .bang{display:none}
+.kpi .d{border-radius:999px!important;padding:2px 8px;font-size:12px;font-weight:600}
+.kpi .c{font-size:12.5px;margin-top:4px}
+.kpi .area{height:64px;margin-top:14px}
+.kpi .area::after{display:none}
+.main,.view,.grid{gap:16px}
+.main{gap:20px}
+/* bars, pills, buttons */
+.bar,.bar i,.fr .bar,.fr .bar i{border-radius:999px}
+.bar{height:8px;background:var(--track)}
+.bar b{width:2px;border-radius:1px}
+.pill{border-radius:999px;font:500 12px/1.6 var(--f);border:1px solid var(--line);color:var(--muted);padding:1px 10px}
+.st{border-radius:999px;font:500 12px/1.6 var(--f);padding:1px 10px;border-left:0}
+.segs button{border-radius:8px;font:500 13px/1 var(--f);min-height:32px;border:1px solid var(--line)}
+.segs button[aria-pressed=true]{border-color:rgba(212,166,42,.55)}
+.pbtn{border-radius:8px;border:1px solid var(--gold);font:600 14px/1 var(--f);min-height:40px;clip-path:none}
+input[type=search]{border-radius:10px;border-color:var(--line);min-height:40px;font-size:14px}
+textarea{border-radius:10px}
+.tip{border-radius:10px;border-color:rgba(212,166,42,.5);background:#111113;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.legend i{border-radius:3px}
+.chart text{font:12px var(--f)}
+/* tables */
+table{font-size:14px}
+th{font:500 12px/1.3 var(--f);color:var(--muted);border-bottom:1px solid var(--line);padding-block:10px}
+td{border-bottom:1px solid var(--line)}
+tbody tr:nth-child(even) td{background:transparent}
+tbody tr:hover td{background:rgba(255,255,255,.025)}
+.perf .pid{font:600 13px/1 var(--f);color:var(--gold2)}
+.dot{border-radius:50%;transform:none;width:7px;height:7px;vertical-align:1px}
+.ib i{border-radius:999px;height:6px}
+.ib b{height:12px;border-radius:1px}
+.chg .ci{clip-path:none;border-radius:50%;width:20px;height:20px;font-size:8px}
+/* notes, project cards */
+.note .ic{clip-path:none;border-radius:50%;border:0;width:36px;height:36px;font:600 12px/1 var(--f);background:var(--goldbg);color:var(--gold2)}
+.note.hi .ic{background:rgba(255,122,107,.15);color:var(--bad)}
+.note{grid-template-columns:36px minmax(0,1fr)}
+.note .bub{border:0;border-radius:10px;background:var(--card2);padding:10px 12px}
+.note.hi .bub{box-shadow:inset 2px 0 0 var(--bad)}
+.proj h3{font:600 18px/1.3 var(--f)}
+.proj .pc{font:600 28px/1 var(--f)}
+.proj dl{border-top:1px solid var(--line)}
+.trio{border-block:1px solid var(--line)}
+/* sign-in */
+.login{background:radial-gradient(ellipse at 50% 0%,rgba(212,166,42,.08),transparent 60%),var(--bg)}
+.login::before{display:none}
+.lbox{clip-path:none;border-radius:18px;border:1px solid var(--line);background:var(--card);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.lbox h1{font:600 26px/1.2 var(--f);letter-spacing:-.02em}
+.msbtn{clip-path:none;border-radius:10px;font:600 15px/1 var(--f);min-height:48px}
+.demo{border-top:1px solid var(--line)}
+.noacc{border-radius:10px}
+/* settings */
+.acct b{font:600 20px/1.2 var(--f)}
+.rl{border-radius:999px;font:500 12px/1.6 var(--f);padding:1px 10px;border-color:var(--line)}
+.rl.Owner,.rl.Admin{border-color:rgba(212,166,42,.55)}
+.tact button{border-radius:8px;font:500 13px/1 var(--f);border-color:var(--line);min-height:32px}
+.uform>label{font:500 13px/1.3 var(--f)}
+.uform input[type=email],.uform input[type=text],.uform select{border-radius:8px;border-color:var(--line)}
+.uform fieldset{border-radius:10px;border-color:var(--line)}
+.uform legend{font:600 12px/1 var(--f);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.warnbar{border-radius:10px;border-left-width:3px}
+summary{font:600 14px/1.3 var(--f)}
+details{border-radius:var(--r)}
+.note .bub::before{display:none}
+.card .hd a{text-decoration:none;font-size:13px;font-weight:500}
+.card .hd a:hover{text-decoration:underline}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -339,11 +431,11 @@ tbody tr:nth-child(even) td{background:rgba(255,255,255,.015)}
 <div class="login" id="login">
  <div class="lbox">
   <img src="data:image/png;base64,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" alt="3 Phase Conveyor, Electrical &amp; Mechanical" width="190" height="73">
-  <h1>TEAM DASHBOARD</h1>
+  <h1>Team dashboard</h1>
   <p>Sign in with your 3 Phase Conveyor Microsoft 365 account.</p>
-  <button type="button" class="msbtn" id="signIn"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M8 3h9v14H8M12 10H2M5 6.5 1.5 10 5 13.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>SIGN IN WITH MICROSOFT 365</button>
+  <button type="button" class="msbtn" id="signIn"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M8 3h9v14H8M12 10H2M5 6.5 1.5 10 5 13.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Sign in with Microsoft 365</button>
   <div class="lmsg" id="lMsg" role="status"></div>
-  <div class="noacc" id="noAcc" hidden><p><b>You're signed in, but you haven't been given access yet.</b> Ask the owner or an admin to add you, then sign in again.</p><button type="button" class="pbtn" id="noAccOut">SIGN OUT</button></div>
+  <div class="noacc" id="noAcc" hidden><p><b>You're signed in, but you haven't been given access yet.</b> Ask the owner or an admin to add you, then sign in again.</p><button type="button" class="pbtn" id="noAccOut">Sign out</button></div>
   <div class="demo" id="demo" hidden>
    <p><b>Preview mode.</b> Real sign-in works only in the installed app. Pick who to preview as. Changes you make on the Users tab last until you close this page.</p>
    <div class="segs" id="demoRoles"></div>
@@ -354,11 +446,11 @@ tbody tr:nth-child(even) td{background:rgba(255,255,255,.015)}
 <aside class="nav" id="nav" aria-label="Menu">
  <div class="navlogo"><a href="#overview"><img src="data:image/png;base64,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" alt="3 Phase Conveyor, Electrical &amp; Mechanical" width="190" height="73"></a></div>
  <div class="navsec">
-  <div class="hd"><h2>JOBS</h2><span class="jc" id="jCount"></span></div>
-  <div class="jbtns"><button type="button" id="allBtn">SELECT ALL</button><button type="button" id="noneBtn">CLEAR</button></div>
+  <div class="hd"><h2>Jobs</h2><span class="jc" id="jCount"></span></div>
+  <div class="jbtns"><button type="button" id="allBtn">Select all</button><button type="button" id="noneBtn">Clear</button></div>
   <div class="jobs" id="tgs"></div>
  </div>
- <div class="jtot"><div class="fin"><span>CONTRACT</span><b id="pC">—</b></div><div class="fin"><span>SPENT</span><b id="pS">—</b></div><div><span>ON SITE</span><b id="pO">—</b></div></div>
+ <div class="jtot"><div class="fin"><span>Contract</span><b id="pC">—</b></div><div class="fin"><span>Spent</span><b id="pS">—</b></div><div><span>On site</span><b id="pO">—</b></div></div>
 </aside>
 <div class="scrim" id="scrim" hidden></div>
 <div class="mainwrap">
@@ -366,18 +458,18 @@ tbody tr:nth-child(even) td{background:rgba(255,255,255,.015)}
  <button type="button" class="ham" id="ham" aria-controls="nav" aria-expanded="true" aria-label="Hide menu"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M2 4.5h16M2 10h16M2 15.5h16" stroke="currentColor" stroke-width="2.2"/></svg></button>
  <a class="tlogo" href="#overview"><img src="data:image/png;base64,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" alt="3 Phase Conveyor, Electrical &amp; Mechanical" width="190" height="73"></a>
  <nav class="tabs" aria-label="Dashboard pages">
-  <a href="#overview" data-v="overview" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M3 3h6v6H3zM11 3h6v6h-6zM3 11h6v6H3zM11 11h6v6h-6z"/></svg><span>OVERVIEW</span></a>
-  <a href="#financials" data-v="financials" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M10 2v16M14 5.5H8.2a2.6 2.6 0 0 0 0 5.2h3.6a2.6 2.6 0 0 1 0 5.2H5.5"/></svg><span>FINANCIALS</span></a>
-  <a href="#progress" data-v="progress" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M3 17h14M5 17V11M9 17V7M13 17V9M17 17V4"/></svg><span>PROGRESS</span></a>
-  <a href="#change-orders" data-v="change-orders" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M5 2h7l4 4v12H5zM12 2v4h4M8 11h6M11 8v6"/></svg><span>CHANGE ORDERS</span><span class="n" id="nCO"></span></a>
-  <a href="#quotes" data-v="quotes" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M5 2h7l4 4v12H5zM12 2v4h4M8 10h6M8 13h6M8 16h4"/></svg><span>QUOTES</span><span class="n" id="nQ"></span></a>
-  <a href="#hours" data-v="hours" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM10 6v4.5l3 2"/></svg><span>MAN HOURS</span></a>
-  <a href="#schedule" data-v="schedule" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M3 5h14v12H3zM3 9h14M7 3v4M13 3v4"/></svg><span>SCHEDULE</span></a>
-  <a href="#rentals" data-v="rentals" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M2 14V8h9v6M11 10h4l3 3v1M2 14h16"/><path d="M5.5 14.5a1.5 1.5 0 1 0 0 .01M14.5 14.5a1.5 1.5 0 1 0 0 .01"/></svg><span>RENTALS</span></a>
+  <a href="#overview" data-v="overview" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M3 3h6v6H3zM11 3h6v6h-6zM3 11h6v6H3zM11 11h6v6h-6z"/></svg><span>Overview</span></a>
+  <a href="#financials" data-v="financials" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M10 2v16M14 5.5H8.2a2.6 2.6 0 0 0 0 5.2h3.6a2.6 2.6 0 0 1 0 5.2H5.5"/></svg><span>Financials</span></a>
+  <a href="#progress" data-v="progress" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M3 17h14M5 17V11M9 17V7M13 17V9M17 17V4"/></svg><span>Progress</span></a>
+  <a href="#change-orders" data-v="change-orders" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M5 2h7l4 4v12H5zM12 2v4h4M8 11h6M11 8v6"/></svg><span>Change orders</span><span class="n" id="nCO"></span></a>
+  <a href="#quotes" data-v="quotes" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M5 2h7l4 4v12H5zM12 2v4h4M8 10h6M8 13h6M8 16h4"/></svg><span>Quotes</span><span class="n" id="nQ"></span></a>
+  <a href="#hours" data-v="hours" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM10 6v4.5l3 2"/></svg><span>Man hours</span></a>
+  <a href="#schedule" data-v="schedule" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M3 5h14v12H3zM3 9h14M7 3v4M13 3v4"/></svg><span>Schedule</span></a>
+  <a href="#rentals" data-v="rentals" class="box"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"><path d="M2 14V8h9v6M11 10h4l3 3v1M2 14h16"/><path d="M5.5 14.5a1.5 1.5 0 1 0 0 .01M14.5 14.5a1.5 1.5 0 1 0 0 .01"/></svg><span>Rentals</span></a>
  </nav>
  <div class="user" id="user" hidden>
   <button type="button" id="uBtn" aria-expanded="false" aria-controls="uMenu"><span class="uav" id="uAv"></span><span class="ut"><b id="uName"></b><small id="uRole"></small></span></button>
-  <div class="umenu" id="uMenu" hidden><div class="msg" id="uMail"></div><a class="mitem" href="#settings" id="uSet"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM8.6 2h2.8l.5 2.2 1.6.9 2.1-.8 1.4 2.4-1.7 1.5v1.6l1.7 1.5-1.4 2.4-2.1-.8-1.6.9-.5 2.2H8.6l-.5-2.2-1.6-.9-2.1.8L3 13.5l1.7-1.5v-1.6L3 8.9l1.4-2.4 2.1.8 1.6-.9z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>SETTINGS</a><button type="button" class="pbtn" id="signOut">SIGN OUT</button></div>
+  <div class="umenu" id="uMenu" hidden><div class="msg" id="uMail"></div><a class="mitem" href="#settings" id="uSet"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM8.6 2h2.8l.5 2.2 1.6.9 2.1-.8 1.4 2.4-1.7 1.5v1.6l1.7 1.5-1.4 2.4-2.1-.8-1.6.9-.5 2.2H8.6l-.5-2.2-1.6-.9-2.1.8L3 13.5l1.7-1.5v-1.6L3 8.9l1.4-2.4 2.1.8 1.6-.9z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Settings</a><button type="button" class="pbtn" id="signOut">Sign out</button></div>
  </div>
 </header>
  <div class="main">
@@ -386,69 +478,69 @@ tbody tr:nth-child(even) td{background:rgba(255,255,255,.015)}
   <section class="view" id="v-overview">
    <div class="kpis" id="ovK"></div>
    <div class="grid">
-    <div class="card s8" id="ovRevCard"><div class="hd"><h2>REVENUE BY MONTH</h2><span class="pill" id="yr">2026</span></div><div class="chart" id="ovRev"></div><div class="legend"><span><i style="background:var(--gold)"></i>Revenue</span><span><i style="background:var(--gold2);height:2px"></i>Monthly goal</span><span><i style="background:var(--bad);transform:rotate(45deg) scale(.8)"></i>Below goal</span></div></div>
-    <div class="card s4" id="ovNotesCard"><div class="hd"><h2>FIELD NOTES</h2><span class="pill">RECENT</span></div><div class="notes" id="ovNotes"></div></div>
-    <div class="card s12"><div class="hd"><h2>JOB PERFORMANCE</h2><a href="#progress">All projects</a></div><div class="scroll"><table class="perf stack" id="ovPrg"></table></div></div>
+    <div class="card s8" id="ovRevCard"><div class="hd"><h2>Revenue by month</h2><span class="pill" id="yr">2026</span></div><div class="chart" id="ovRev"></div><div class="legend"><span><i style="background:var(--gold)"></i>Revenue</span><span><i style="background:var(--gold2);height:2px"></i>Monthly goal</span><span><i style="background:var(--bad);transform:rotate(45deg) scale(.8)"></i>Below goal</span></div></div>
+    <div class="card s4" id="ovNotesCard"><div class="hd"><h2>Field notes</h2><span class="pill">Recent</span></div><div class="notes" id="ovNotes"></div></div>
+    <div class="card s12"><div class="hd"><h2>Job performance</h2><a href="#progress">All projects</a></div><div class="scroll"><table class="perf stack" id="ovPrg"></table></div></div>
    </div>
   </section>
 
   <section class="view" id="v-financials" hidden>
    <div class="kpis" id="fiK"></div>
    <div class="grid">
-    <div class="card s8"><div class="hd"><h2>REVENUE AND COST</h2><div class="legend"><span><i style="background:var(--gold)"></i>Revenue</span><span><i style="background:#6f6f77"></i>Cost</span></div></div><div class="chart" id="fiRev"></div></div>
-    <div class="card s4"><div class="hd"><h2>RECEIVABLES AGING</h2></div><div class="rows" id="fiAR"></div></div>
-    <div class="card s12"><div class="hd"><h2>BUDGET USED BY PROJECT</h2><div class="legend"><span><i style="background:var(--gold)"></i>Spent</span><span><i style="background:repeating-linear-gradient(135deg,#8a8a92 0 3px,transparent 3px 6px)"></i>Committed</span><span><i style="background:#fff;width:3px"></i>% complete</span></div></div><div class="rows" id="fiBud"></div></div>
-    <div class="card s12"><div class="hd"><h2>OUTSTANDING INVOICES</h2><span class="msg">Payables</span></div><div class="scroll"><table class="stack" id="fiAP"></table></div></div>
+    <div class="card s8"><div class="hd"><h2>Revenue and cost</h2><div class="legend"><span><i style="background:var(--gold)"></i>Revenue</span><span><i style="background:#6f6f77"></i>Cost</span></div></div><div class="chart" id="fiRev"></div></div>
+    <div class="card s4"><div class="hd"><h2>Receivables aging</h2></div><div class="rows" id="fiAR"></div></div>
+    <div class="card s12"><div class="hd"><h2>Budget used by project</h2><div class="legend"><span><i style="background:var(--gold)"></i>Spent</span><span><i style="background:repeating-linear-gradient(135deg,#8a8a92 0 3px,transparent 3px 6px)"></i>Committed</span><span><i style="background:#fff;width:3px"></i>% complete</span></div></div><div class="rows" id="fiBud"></div></div>
+    <div class="card s12"><div class="hd"><h2>Outstanding invoices</h2><span class="msg">Payables</span></div><div class="scroll"><table class="stack" id="fiAP"></table></div></div>
    </div>
   </section>
 
   <section class="view" id="v-progress" hidden>
    <div class="kpis" id="prK"></div>
    <div class="projs" id="prCards"></div>
-   <div class="card"><div class="hd"><h2>SCOPE OF WORK</h2><div class="legend"><span><i style="background:var(--gold)"></i>Complete</span><span><i style="background:#fff;width:3px"></i>Planned by today</span></div></div><div class="rows" id="prSow"></div></div>
+   <div class="card"><div class="hd"><h2>Scope of work</h2><div class="legend"><span><i style="background:var(--gold)"></i>Complete</span><span><i style="background:#fff;width:3px"></i>Planned by today</span></div></div><div class="rows" id="prSow"></div></div>
   </section>
 
   <section class="view" id="v-change-orders" hidden>
    <div class="kpis" id="coK"></div>
-   <div class="card"><div class="hd"><h2>CHANGE ORDER LOG</h2><div class="segs" id="coSeg"></div></div>
+   <div class="card"><div class="hd"><h2>Change order log</h2><div class="segs" id="coSeg"></div></div>
     <input type="search" id="coQ" placeholder="Search change orders" aria-label="Search change orders">
     <div class="scroll"><table class="stack" id="coT"></table></div></div>
-   <div class="card"><div class="hd"><h2>VALUE BY PROJECT</h2><div class="legend"><span><i style="background:var(--gold)"></i>Approved</span><span><i style="background:repeating-linear-gradient(135deg,#8a8a92 0 3px,transparent 3px 6px)"></i>Pending</span></div></div><div class="rows" id="coBy"></div></div>
+   <div class="card"><div class="hd"><h2>Value by project</h2><div class="legend"><span><i style="background:var(--gold)"></i>Approved</span><span><i style="background:repeating-linear-gradient(135deg,#8a8a92 0 3px,transparent 3px 6px)"></i>Pending</span></div></div><div class="rows" id="coBy"></div></div>
   </section>
 
   <section class="view" id="v-quotes" hidden>
    <div class="kpis" id="qK"></div>
    <div class="grid">
-    <div class="card s7"><div class="hd"><h2>PIPELINE BY STAGE</h2></div><div class="rows" id="qF"></div></div>
-    <div class="card s5"><div class="hd"><h2>DUE IN THE NEXT 14 DAYS</h2></div><div id="qDue"></div></div>
+    <div class="card s7"><div class="hd"><h2>Pipeline by stage</h2></div><div class="rows" id="qF"></div></div>
+    <div class="card s5"><div class="hd"><h2>Due in the next 14 days</h2></div><div id="qDue"></div></div>
    </div>
-   <div class="card"><div class="hd"><h2>ALL QUOTES</h2><div class="segs" id="qSeg"></div></div><div class="scroll"><table class="stack" id="qT"></table></div></div>
+   <div class="card"><div class="hd"><h2>All quotes</h2><div class="segs" id="qSeg"></div></div><div class="scroll"><table class="stack" id="qT"></table></div></div>
   </section>
 
   <section class="view" id="v-hours" hidden>
    <div class="kpis" id="hK"></div>
-   <div class="card"><div class="hd"><h2>WEEKLY MAN HOURS</h2><div class="legend"><span><i style="background:var(--gold)"></i>Mechanical</span><span><i style="background:#fff"></i>Electrical</span><span><i style="background:var(--bad);height:2px"></i>Weekly budget</span></div></div><div class="chart" id="hChart"></div></div>
-   <div class="card"><div class="hd"><h2>CURRENT MANCOUNT</h2></div><div class="rows" id="hMan"></div></div>
+   <div class="card"><div class="hd"><h2>Weekly man hours</h2><div class="legend"><span><i style="background:var(--gold)"></i>Mechanical</span><span><i style="background:#fff"></i>Electrical</span><span><i style="background:var(--bad);height:2px"></i>Weekly budget</span></div></div><div class="chart" id="hChart"></div></div>
+   <div class="card"><div class="hd"><h2>Current mancount</h2></div><div class="rows" id="hMan"></div></div>
   </section>
 
   <section class="view" id="v-schedule" hidden>
-   <div class="card"><div class="hd"><h2>UPCOMING MILESTONES</h2></div><div id="sMs"></div></div>
+   <div class="card"><div class="hd"><h2>Upcoming milestones</h2></div><div id="sMs"></div></div>
   </section>
 
   <section class="view" id="v-settings" hidden>
-   <div class="card"><div class="hd"><h2>YOUR ACCOUNT</h2></div>
+   <div class="card"><div class="hd"><h2>Your account</h2></div>
     <div class="acct"><span class="uav big" id="sAv"></span><div><b id="sName"></b><div class="msg" id="sMail"></div></div><span class="rl" id="sRole"></span></div>
     <p class="msg" id="sWhat"></p>
    </div>
    <div id="usersBox" hidden>
    <div class="warnbar" id="uStore" hidden>The access list is kept on this computer only. Connect the app to the 3PhaseApps server to share it. See the README.</div>
-   <div class="card"><div class="hd"><h2>USERS AND ACCESS</h2><button type="button" class="pbtn fill" id="uAdd">ADD PERSON</button></div>
+   <div class="card"><div class="hd"><h2>Users and access</h2><button type="button" class="pbtn fill" id="uAdd">Add person</button></div>
     <p class="msg" id="uNote"></p>
     <div class="scroll"><table class="stack" id="uT"></table></div>
     <div class="msg" id="uErr" role="status"></div>
    </div>
    <div class="card" id="uEd" hidden>
-    <div class="hd"><h2 id="uEdT">ADD PERSON</h2></div>
+    <div class="hd"><h2 id="uEdT">Add person</h2></div>
     <form id="uForm" class="uform">
      <label>Work email<input id="fEmail" type="email" required autocomplete="off" placeholder="name@company.com"></label>
      <label>Name<input id="fName" type="text" autocomplete="off"></label>
@@ -457,7 +549,7 @@ tbody tr:nth-child(even) td{background:rgba(255,255,255,.015)}
       <legend class="l2">Dollar figures</legend><label class="tg"><input type="checkbox" id="fMoney"><span class="sw"></span><span>Show revenue, costs and other dollar amounts</span><span></span></label>
       <legend class="l2">Jobs</legend><label class="chk"><input type="checkbox" id="fAllJobs" checked><span>All jobs, including new ones</span></label><div class="chks" id="fJobs"></div>
      </fieldset>
-     <div class="btnrow"><button type="submit" class="pbtn fill" id="fSave">SAVE</button><button type="button" class="pbtn" id="fCancel">CANCEL</button><span class="msg" id="fMsg" role="status"></span></div>
+     <div class="btnrow"><button type="submit" class="pbtn fill" id="fSave">Save</button><button type="button" class="pbtn" id="fCancel">Cancel</button><span class="msg" id="fMsg" role="status"></span></div>
     </form>
    </div>
    </div>
@@ -465,14 +557,14 @@ tbody tr:nth-child(even) td{background:rgba(255,255,255,.015)}
 
   <section class="view" id="v-rentals" hidden>
    <div class="kpis" id="rK"></div>
-   <div class="card"><div class="hd"><h2>EQUIPMENT ON RENT</h2></div><div class="scroll"><table class="stack" id="rT"></table></div></div>
+   <div class="card"><div class="hd"><h2>Equipment on rent</h2></div><div class="scroll"><table class="stack" id="rT"></table></div></div>
   </section>
 
   <details class="card" id="own">
-   <summary>USE YOUR OWN NUMBERS</summary>
+   <summary>Use your own numbers</summary>
    <p>Paste data in the same shape as the sample below and press Apply. It stays in this browser only.</p>
    <textarea id="ownT" aria-label="Dashboard data as JSON" spellcheck="false"></textarea>
-   <div class="btnrow"><button class="pbtn fill" id="ownA" type="button">APPLY</button><button class="pbtn" id="ownR" type="button">BACK TO SAMPLE</button><span class="msg" id="ownM"></span></div>
+   <div class="btnrow"><button class="pbtn fill" id="ownA" type="button">Apply</button><button class="pbtn" id="ownR" type="button">Back to sample</button><span class="msg" id="ownM"></span></div>
   </details>
  </div>
 </div>
@@ -586,6 +678,7 @@ const stPill=s=>{const m={"On track":"g","At risk":"b","Closing out":"y",Approve
 
 /* trend card: label, value, sub, series, goodWhenUp. Big figure, ribbed area chart along the bottom. */
 let kpiN=0;
+const smooth=P=>{let d=`M${P[0][0]},${P[0][1]}`;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],mx=((+a[0]+ +b[0])/2).toFixed(2);d+=` C${mx},${a[1]} ${mx},${b[1]} ${b[0]},${b[1]}`}return d};
 function kpi(l,v,c,ser,up=true){
  let area="",chg="",bad=false;
  if(ser&&ser.length>1){
@@ -593,10 +686,10 @@ function kpi(l,v,c,ser,up=true){
   const pts=ser.map((s,i)=>[(i/(n-1)*100).toFixed(2),(6+(1-(s-mn)/r)*48).toFixed(2)]);
   const ch=pct(ser),good=up?ch>=0:ch<=0,col=good?"var(--gold)":"var(--bad)";bad=!good;
   chg=`<span class="d${good?"":" neg"}">${ch>=0?"▲":"▼"} ${Math.abs(ch).toFixed(0)}%</span>`;
-  const line=pts.map(p=>p.join(",")).join(" "),id="kg"+(++kpiN);
-  area=`<div class="area"><svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${col};stop-opacity:.6"/><stop offset="1" style="stop-color:${col};stop-opacity:.05"/></linearGradient></defs><polygon points="0,60 ${line} 100,60" fill="url(#${id})"/><polyline points="${line}" fill="none" style="stroke:${col}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>`;
+  const id="kg"+(++kpiN),sp=smooth(pts);
+  area=`<div class="area"><svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${col};stop-opacity:.32"/><stop offset="1" style="stop-color:${col};stop-opacity:0"/></linearGradient></defs><path d="${sp} L100,60 L0,60 Z" fill="url(#${id})"/><path d="${sp}" fill="none" style="stroke:${col}" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg></div>`;
  }
- return `<div class="card kpi"><span class="l">${esc(l.toUpperCase())}</span><div class="vv"><span class="v${bad?" bad":""}">${esc(v)}${bad?'<span class="bang" title="Moving the wrong way"> !</span>':""}</span>${chg}</div>${c?`<span class="c">${c}</span>`:""}${area||'<div style="height:18px"></div>'}</div>`;
+ return `<div class="card kpi"><span class="l">${esc(l)}</span><div class="vv"><span class="v${bad?" bad":""}">${esc(v)}${bad?'<span class="bang" title="Moving the wrong way"> !</span>':""}</span>${chg}</div>${c?`<span class="c">${c}</span>`:""}${area||'<div style="height:18px"></div>'}</div>`;
 }
 
 /* bar chart: grouped or stacked, optional goal line and below-goal dots */
@@ -614,16 +707,16 @@ function drawChart(el){
  const every=Math.ceil(labels.length/Math.max(1,Math.floor((W-L)/52)));
  labels.forEach((lb,i)=>{
   const cx=L+i*bw+bw/2,w=Math.min(26,bw*0.55);
-  g+=`<rect x="${cx-w/2}" y="${T}" width="${w}" height="${H-T-B}" fill="#fff" fill-opacity=".035"/>`;
+  g+=`<rect x="${cx-w/2}" y="${T}" width="${w}" height="${H-T-B}" fill="#fff" fill-opacity=".02"/>`;
   if(opt.stack){let acc=0;series.forEach((s,k)=>{g+=`<rect x="${cx-w/2}" y="${y(acc+s.v[i])}" width="${w}" height="${Math.max(0,y(acc)-y(acc+s.v[i]))}" fill="${s.c}"/>`;acc+=s.v[i]})}
-  else{const sw=w/series.length;series.forEach((s,k)=>{g+=`<rect x="${cx-w/2+k*sw}" y="${y(s.v[i])}" width="${sw-(series.length>1?2:0)}" height="${y(0)-y(s.v[i])}" fill="${s.c}"/>`})}
+  else{const sw=w/series.length;series.forEach((s,k)=>{g+=`<rect x="${cx-w/2+k*sw}" y="${y(s.v[i])}" width="${sw-(series.length>1?2:0)}" height="${y(0)-y(s.v[i])}" fill="${s.c}" rx="3"/>`})}
   if(opt.goal&&series[0].v[i]<opt.goal&&!(D.partialLast&&i===labels.length-1))g+=`<rect x="${cx-4}" y="${y(series[0].v[i])-14}" width="8" height="8" fill="var(--bad)" transform="rotate(45 ${cx} ${y(series[0].v[i])-10})"/>`;
-  if(i%every===0)g+=`<text x="${cx}" y="${H-6}" text-anchor="middle">${esc(String(lb).toUpperCase())}</text>`;
+  if(i%every===0)g+=`<text x="${cx}" y="${H-6}" text-anchor="middle">${esc(String(lb))}</text>`;
   g+=`<rect class="hit" data-i="${i}" x="${L+i*bw}" y="${T}" width="${bw}" height="${H-T-B}" fill="transparent"/>`;
  });
  const gl=opt.goal||opt.line;
  if(gl){const gy=y(gl),col=opt.goal?"var(--gold2)":"var(--bad)";g+=`<line x1="${L}" x2="${W}" y1="${gy}" y2="${gy}" stroke="${col}" stroke-width="2" stroke-dasharray="8 4"/>`;
-  if(opt.goal){const gx=L+bw*2.5;g+=`<rect x="${gx-24}" y="${gy-11}" width="48" height="22" fill="var(--gold)"/><text x="${gx}" y="${gy+4}" text-anchor="middle" style="fill:#000;font-weight:700">GOAL</text>`}}
+  if(opt.goal){const gx=L+bw*2.5;g+=`<rect x="${gx-24}" y="${gy-11}" width="48" height="22" rx="6" fill="var(--gold)"/><text x="${gx}" y="${gy+4}" text-anchor="middle" style="fill:#000;font-weight:700">Goal</text>`}}
  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}">${g}</svg><div class="tip" hidden></div>`;
  const tip=el.querySelector(".tip");
  el.querySelectorAll(".hit").forEach(r=>{
@@ -636,7 +729,7 @@ const ro=new ResizeObserver(es=>es.forEach(e=>drawChart(e.target)));
 
 function side(){
  const mine=D.projects.filter(p=>!JOBS||JOBS.has(p.id)),pr=D.projects.filter(inP),sc={"On track":"var(--good)","At risk":"var(--bad)","Closing out":"var(--gold)"};
- $("jCount").textContent=pr.length+" OF "+mine.length+" SHOWN";
+ $("jCount").textContent=pr.length+" of "+mine.length+" shown";
  $("pC").textContent=money(pr.reduce((a,p)=>a+p.contract,0));
  $("pS").textContent=money(pr.reduce((a,p)=>a+p.spent,0));
  $("pO").textContent=pr.reduce((a,p)=>a+p.crew.mech+p.crew.elec,0);
@@ -671,8 +764,8 @@ function render(){
  barChart($("ovRev"),D.months,[{n:"Revenue",c:"var(--gold)",v:D.revenue}],{goal:D.monthlyGoal,h:330,fmt:v=>"$"+v+"K",tipFmt:v=>"$"+v.toLocaleString()+"K",extra:i=>(D.partialLast&&i===D.months.length-1?'<div>Month to date</div>':'')+`<div>Cost: $${D.cost[i].toLocaleString()}K</div><div>Margin: ${margins[i].toFixed(1)}%</div>`});
  $("ovNotes").innerHTML=(D.notes||[]).filter(inP).map(n=>`<div class="note${n.hi?" hi":""}"><span class="ic">${esc(n.who)}</span><div class="bub">${esc(n.t)}<small>${esc(pname(n.proj))} · ${fdate(n.at)}</small></div></div>`).join("")||`<div class="msg">No notes for these projects.</div>`;
  const scol={"On track":"var(--good)","At risk":"var(--bad)","Closing out":"var(--gold)"},cM=Math.max(1,...pr.map(p=>p.contract));
- const tsp=(a,col)=>{if(!a||a.length<2)return"";const mn=Math.min(...a),mx=Math.max(...a),r=mx-mn||1,pts=a.map((s,i)=>`${(i/(a.length-1)*100).toFixed(1)},${(3+(1-(s-mn)/r)*20).toFixed(1)}`).join(" ");return `<svg class="tsp" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,26 ${pts} 100,26" style="fill:${col}" fill-opacity=".18"/><polyline points="${pts}" fill="none" style="stroke:${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`};
- $("ovPrg").innerHTML=pr.length?`<thead><tr><th>JOB</th>${fin?"<th>CONTRACT</th>":""}<th>COMPLETE</th><th>VS PLAN</th><th>LAST 8 WEEKS</th></tr></thead><tbody>`+pr.map(p=>{const d=Math.round((p.mech+p.elec)/2),df=d-p.plan,ok=df>=-2,col=ok?"var(--gold)":"var(--bad)";return `<tr><td><span class="dot" style="--sc:${scol[p.status]||"var(--muted)"}"></span><b class="pid">${esc(p.id)}</b> <span class="pnm">${esc(p.name)}</span></td>${fin?`<td><div class="ib"><span>${full(p.contract)}</span><i style="width:${p.contract/cM*100}%"></i></div></td>`:""}<td><div class="ib"><span>${d}% <small>of ${p.plan}% plan</small></span><i style="width:${d}%"></i><b style="left:${p.plan}%"></b></div></td><td><span class="chg ${ok?"up":"dn"}"><span class="ci" aria-hidden="true">${df>=0?"▲":"▼"}</span>${df>0?"+":""}${df} pts</span></td><td>${tsp(p.hist,col)}</td></tr>`}).join("")+"</tbody>":`<tbody><tr><td class="msg">Turn on a job in the menu.</td></tr></tbody>`;
+ const tsp=(a,col)=>{if(!a||a.length<2)return"";const mn=Math.min(...a),mx=Math.max(...a),r=mx-mn||1,sm=smooth(a.map((s,i)=>[(i/(a.length-1)*100).toFixed(1),(3+(1-(s-mn)/r)*20).toFixed(1)]));return `<svg class="tsp" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="${sm} L100,26 L0,26 Z" style="fill:${col}" fill-opacity=".12"/><path d="${sm}" fill="none" style="stroke:${col}" stroke-width="1.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`};
+ $("ovPrg").innerHTML=pr.length?`<thead><tr><th>Job</th>${fin?"<th>Contract</th>":""}<th>Complete</th><th>Vs plan</th><th>Last 8 weeks</th></tr></thead><tbody>`+pr.map(p=>{const d=Math.round((p.mech+p.elec)/2),df=d-p.plan,ok=df>=-2,col=ok?"var(--gold)":"var(--bad)";return `<tr><td><span class="dot" style="--sc:${scol[p.status]||"var(--muted)"}"></span><b class="pid">${esc(p.id)}</b> <span class="pnm">${esc(p.name)}</span></td>${fin?`<td><div class="ib"><span>${full(p.contract)}</span><i style="width:${p.contract/cM*100}%"></i></div></td>`:""}<td><div class="ib"><span>${d}% <small>of ${p.plan}% plan</small></span><i style="width:${d}%"></i><b style="left:${p.plan}%"></b></div></td><td><span class="chg ${ok?"up":"dn"}"><span class="ci" aria-hidden="true">${df>=0?"▲":"▼"}</span>${df>0?"+":""}${df} pts</span></td><td>${tsp(p.hist,col)}</td></tr>`}).join("")+"</tbody>":`<tbody><tr><td class="msg">Turn on a job in the menu.</td></tr></tbody>`;
 
  /* financials */
  $("fiK").innerHTML=kpi("Revenue YTD",money(ytdR),"Job cost "+money(ytdC),rv)+kpi("Gross profit",money(ytdR-ytdC),mg.toFixed(1)+"% margin",mgS)+kpi("Receivables",money(arT),money(arT-D.ar[0].v)+" past due",T.ar,false)+kpi("Cash on hand",money(D.cash),"Payables open "+money(apT),T.cash);
@@ -680,14 +773,14 @@ function render(){
  const arM=Math.max(...D.ar.map(a=>a.v));
  $("fiAR").innerHTML=D.ar.map((a,i)=>`<div class="row" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto"><div>${esc(a.b)}</div><div class="bar"><i class="${i>=3?"over":""}" style="width:${a.v/arM*100}%"></i></div><div class="fig">${money(a.v)}</div></div>`).join("");
  $("fiBud").innerHTML=pr.map(p=>{const s=p.spent/p.contract*100,c=p.committed/p.contract*100,d=(p.mech+p.elec)/2,over=s>d+8;return `<div class="row"><div>${esc(p.name)}<small>Contract ${full(p.contract)}</small></div><div class="bar"><i class="${over?"over":""}" style="width:${s}%"></i><i class="p" style="left:${s}%;width:${c}%"></i><b style="left:${d}%"></b></div><div class="fig">${s.toFixed(0)}% spent <span>· ${d.toFixed(0)}% done</span></div></div>`}).join("");
- $("fiAP").innerHTML=`<thead><tr><th>VENDOR</th><th>PROJECT</th><th>INVOICE</th><th>DUE</th><th class="r">AMOUNT</th></tr></thead><tbody>`+[...apL].sort((a,b)=>a.due<b.due?-1:1).map(a=>{const dd=days(a.due);return `<tr><td>${esc(a.vendor)}</td><td>${esc(pname(a.proj))}</td><td>${esc(a.inv)}</td><td>${fdate(a.due)} ${dd<0?`<span class="st b">${-dd}d late</span>`:""}</td><td class="r">${full(a.amt)}</td></tr>`}).join("")+`<tr><td><b>Total</b></td><td></td><td></td><td></td><td class="r"><b>${full(apT)}</b></td></tr></tbody>`;
+ $("fiAP").innerHTML=`<thead><tr><th>Vendor</th><th>Project</th><th>Invoice</th><th>Due</th><th class="r">Amount</th></tr></thead><tbody>`+[...apL].sort((a,b)=>a.due<b.due?-1:1).map(a=>{const dd=days(a.due);return `<tr><td>${esc(a.vendor)}</td><td>${esc(pname(a.proj))}</td><td>${esc(a.inv)}</td><td>${fdate(a.due)} ${dd<0?`<span class="st b">${-dd}d late</span>`:""}</td><td class="r">${full(a.amt)}</td></tr>`}).join("")+`<tr><td><b>Total</b></td><td></td><td></td><td></td><td class="r"><b>${full(apT)}</b></td></tr></tbody>`;
 
  /* progress */
  const avg=pr.length?pr.reduce((a,p)=>a+(p.mech+p.elec)/2,0)/pr.length:0;
  $("prK").innerHTML=kpi("Average complete",avg.toFixed(0)+"%",pr.length+" projects")+kpi("Behind plan",String(pr.filter(p=>(p.mech+p.elec)/2<p.plan-5).length),"more than 5 points")+kpi("On site today",String(pr.reduce((a,p)=>a+p.crew.mech+p.crew.elec,0)),"mechanical and electrical");
  $("prCards").innerHTML=pr.map(p=>{const d=Math.round((p.mech+p.elec)/2);return `<div class="card proj"><div class="t"><div><h3>${esc(p.name)}</h3><div class="msg">${esc(p.city)} · ${esc(p.pm)}</div></div><div class="pc">${d}%</div></div><div>${stPill(p.status)}</div>
  <div class="rows"><div class="row" style="grid-template-columns:90px minmax(0,1fr) 44px"><div class="msg">Mechanical</div><div class="bar"><i style="width:${p.mech}%"></i><b style="left:${p.plan}%"></b></div><div class="fig">${p.mech}%</div></div><div class="row" style="grid-template-columns:90px minmax(0,1fr) 44px"><div class="msg">Electrical</div><div class="bar"><i style="width:${p.elec}%;background:#fff"></i><b style="left:${p.plan}%;background:var(--gold2)"></b></div><div class="fig">${p.elec}%</div></div></div>
- <dl><div><dt>CONTRACT</dt><dd>${money(p.contract)}</dd></div><div><dt>SPENT</dt><dd>${money(p.spent)}</dd></div><div><dt>CREW</dt><dd>${p.crew.mech+p.crew.elec}</dd></div></dl></div>`}).join("");
+ <dl><div><dt>Contract</dt><dd>${money(p.contract)}</dd></div><div><dt>Spent</dt><dd>${money(p.spent)}</dd></div><div><dt>Crew</dt><dd>${p.crew.mech+p.crew.elec}</dd></div></dl></div>`}).join("");
  $("prSow").innerHTML=D.sow.filter(inP).map(s=>`<div class="row"><div>${esc(s.item)}<small>${esc(pname(s.proj))} · ${esc(s.trade)}</small></div><div class="bar"><i class="${s.done<s.plan-5?"over":""}" style="width:${s.done}%"></i><b style="left:${s.plan}%"></b></div><div class="fig">${s.done}% <span>/ ${s.plan}%</span></div></div>`).join("");
 
  /* change orders */
@@ -719,7 +812,7 @@ function render(){
  /* rentals */
  const rl=D.rentals.filter(inP),mo=rl.reduce((a,r)=>a+r.rate*r.qty,0);
  $("rK").innerHTML=kpi("Monthly rental cost",money(mo),rl.reduce((a,r)=>a+r.qty,0)+" units on rent")+kpi("Longest on rent",rl.length?Math.max(...rl.map(r=>-days(r.start)))+" days":"—");
- $("rT").innerHTML=`<thead><tr><th>EQUIPMENT</th><th>PROJECT</th><th>VENDOR</th><th>ON RENT SINCE</th><th class="r">QTY</th><th class="r">PER MONTH</th></tr></thead><tbody>`+rl.map(r=>`<tr><td>${esc(r.eq)}</td><td>${esc(pname(r.proj))}</td><td>${esc(r.vendor)}</td><td>${fdate(r.start)} <span class="msg">(${-days(r.start)}d)</span></td><td class="r">${r.qty}</td><td class="r">${full(r.rate*r.qty)}</td></tr>`).join("")+`</tbody>`;
+ $("rT").innerHTML=`<thead><tr><th>Equipment</th><th>Project</th><th>Vendor</th><th>On rent since</th><th class="r">Qty</th><th class="r">Per month</th></tr></thead><tbody>`+rl.map(r=>`<tr><td>${esc(r.eq)}</td><td>${esc(pname(r.proj))}</td><td>${esc(r.vendor)}</td><td>${fdate(r.start)} <span class="msg">(${-days(r.start)}d)</span></td><td class="r">${r.qty}</td><td class="r">${full(r.rate*r.qty)}</td></tr>`).join("")+`</tbody>`;
 }
 
 let coF="All",qF="All";
@@ -728,12 +821,12 @@ function renderCO(){
  segs("coSeg",["All","Draft","Submitted","Approved","Rejected"],coF,o=>{coF=o;renderCO()});
  const q=$("coQ").value.toLowerCase();
  const l=D.cos.filter(inP).filter(c=>coF==="All"||c.status===coF).filter(c=>!q||(c.no+" "+c.desc+" "+pname(c.proj)).toLowerCase().includes(q));
- $("coT").innerHTML=`<thead><tr><th>CO #</th><th>PROJECT</th><th>DESCRIPTION</th><th>OPENED</th><th>STATUS</th><th class="r">VALUE</th></tr></thead><tbody>`+(l.length?l.map(c=>`<tr><td>${esc(c.no)}</td><td>${esc(pname(c.proj))}</td><td>${esc(c.desc)}</td><td>${fdate(c.opened)}</td><td>${stPill(c.status)}</td><td class="r">${full(c.amt)}</td></tr>`).join(""):`<tr><td colspan="6" class="msg">No change orders match.</td></tr>`)+`</tbody>`;
+ $("coT").innerHTML=`<thead><tr><th>CO #</th><th>Project</th><th>Description</th><th>Opened</th><th>Status</th><th class="r">Value</th></tr></thead><tbody>`+(l.length?l.map(c=>`<tr><td>${esc(c.no)}</td><td>${esc(pname(c.proj))}</td><td>${esc(c.desc)}</td><td>${fdate(c.opened)}</td><td>${stPill(c.status)}</td><td class="r">${full(c.amt)}</td></tr>`).join(""):`<tr><td colspan="6" class="msg">No change orders match.</td></tr>`)+`</tbody>`;
 }
 function renderQ(){
  segs("qSeg",["All","Drafting","Sent","Negotiating","Won","Lost"],qF,o=>{qF=o;renderQ()});
  const l=D.quotes.filter(q=>qF==="All"||q.stage===qF);
- $("qT").innerHTML=`<thead><tr><th>QUOTE #</th><th>CLIENT</th><th>SCOPE</th><th>ESTIMATOR</th><th>DUE</th><th>STAGE</th><th class="r">VALUE</th></tr></thead><tbody>`+l.map(q=>`<tr><td>${esc(q.no)}</td><td>${esc(q.client)}</td><td>${esc(q.scope)}</td><td>${esc(q.owner)}</td><td>${fdate(q.due)}</td><td>${stPill(q.stage)}</td><td class="r">${full(q.amt)}</td></tr>`).join("")+`</tbody>`;
+ $("qT").innerHTML=`<thead><tr><th>QUOTE #</th><th>Client</th><th>Scope</th><th>Estimator</th><th>Due</th><th>Stage</th><th class="r">Value</th></tr></thead><tbody>`+l.map(q=>`<tr><td>${esc(q.no)}</td><td>${esc(q.client)}</td><td>${esc(q.scope)}</td><td>${esc(q.owner)}</td><td>${fdate(q.due)}</td><td>${stPill(q.stage)}</td><td class="r">${full(q.amt)}</td></tr>`).join("")+`</tbody>`;
 }
 $("coQ").addEventListener("input",renderCO);
 
@@ -831,7 +924,7 @@ route=function(){const ok=ME&&ACC?allowed():null,v=location.hash.slice(1);
 /* Settings */
 function drawAccount(){
  $("sAv").textContent=$("uAv").textContent;$("sName").textContent=ME.name||ME.username;$("sMail").textContent=ME.username||"";
- $("sRole").textContent=ROLE_LABEL[ACC.role].toUpperCase();$("sRole").className="rl "+ACC.role;
+ $("sRole").textContent=ROLE_LABEL[ACC.role];$("sRole").className="rl "+ACC.role;
  $("sWhat").textContent=ACC.role==="User"?"You can see: "+tabNames(ACC.tabs)+(ACC.showMoney?", with dollar figures":", without dollar figures")+(ACC.jobs&&ACC.jobs.length?". Jobs: "+ACC.jobs.join(", ")+".":". All jobs."):"You can see everything"+(ACC.canManageUsers?" and manage who sees what below.":".");
 }
 $("uSet").addEventListener("click",()=>{$("uMenu").hidden=true});
@@ -847,14 +940,14 @@ const tabNames=t=>t.map(x=>titles[x]||x).join(", ");
 function drawMembers(){
  $("uNote").textContent=ACC.canSetAdmins?"You're the owner: you can add admins and users. Admins see everything and can manage users.":"You're an admin: you can add and change users. Only the owner can add or remove admins.";
  const rows=[...MEMBERS].sort((a,b)=>(a.role===b.role?0:a.role==="Admin"?-1:1)||norm(a.email).localeCompare(norm(b.email)));
- $("uT").innerHTML=`<thead><tr><th>PERSON</th><th>ROLE</th><th>TABS</th><th>DOLLARS</th><th>JOBS</th><th></th></tr></thead><tbody>
- <tr><td>Owner<br><span class="msg">Set on the server</span></td><td><span class="rl Owner">OWNER</span></td><td>All</td><td>Yes</td><td>All</td><td></td></tr>`+
- rows.map(m=>{const adm=m.role==="Admin",locked=adm&&!ACC.canSetAdmins;return `<tr><td>${esc(m.name||"—")}<br><span class="msg">${esc(m.email)}</span></td><td><span class="rl ${adm?"Admin":"User"}">${adm?"ADMIN":"USER"}</span></td><td>${adm?"All":esc(tabNames(m.tabs||[]))||"None"}</td><td>${adm||m.showMoney?"Yes":"No"}</td><td>${adm||!(m.jobs||[]).length?"All":esc((m.jobs||[]).map(j=>(JOBLIST||[]).find(x=>String(x.id)===String(j))?.name||j).join(", "))}</td><td><div class="tact">${locked?'<span class="msg">Owner only</span>':`<button type="button" data-ed="${esc(m.email)}">EDIT</button><button type="button" class="del" data-rm="${esc(m.email)}">REMOVE</button>`}</div></td></tr>`}).join("")+`</tbody>`;
+ $("uT").innerHTML=`<thead><tr><th>Person</th><th>Role</th><th>Tabs</th><th>Dollars</th><th>Jobs</th><th></th></tr></thead><tbody>
+ <tr><td>Owner<br><span class="msg">Set on the server</span></td><td><span class="rl Owner">Owner</span></td><td>All</td><td>Yes</td><td>All</td><td></td></tr>`+
+ rows.map(m=>{const adm=m.role==="Admin",locked=adm&&!ACC.canSetAdmins;return `<tr><td>${esc(m.name||"—")}<br><span class="msg">${esc(m.email)}</span></td><td><span class="rl ${adm?"Admin":"User"}">${adm?"Admin":"User"}</span></td><td>${adm?"All":esc(tabNames(m.tabs||[]))||"None"}</td><td>${adm||m.showMoney?"Yes":"No"}</td><td>${adm||!(m.jobs||[]).length?"All":esc((m.jobs||[]).map(j=>(JOBLIST||[]).find(x=>String(x.id)===String(j))?.name||j).join(", "))}</td><td><div class="tact">${locked?'<span class="msg">Owner only</span>':`<button type="button" data-ed="${esc(m.email)}">Edit</button><button type="button" class="del" data-rm="${esc(m.email)}">Remove</button>`}</div></td></tr>`}).join("")+`</tbody>`;
 }
 let editing=null;
 function openEditor(m){
  editing=m||null;
- $("uEd").hidden=false;$("uEdT").textContent=m?"EDIT "+(m.name||m.email).toUpperCase():"ADD PERSON";
+ $("uEd").hidden=false;$("uEdT").textContent=m?"Edit "+(m.name||m.email):"Add person";
  $("fEmail").value=m?m.email:"";$("fEmail").readOnly=!!m;$("fName").value=m?m.name||"":"";
  $("fRole").value=m&&m.role==="Admin"?"Admin":"User";
  $("fRole").querySelector('[value=Admin]').disabled=!ACC.canSetAdmins;
@@ -878,7 +971,7 @@ $("uT").addEventListener("click",async e=>{
  const ed=e.target.closest("[data-ed]"),rm=e.target.closest("[data-rm]");
  if(ed)openEditor(MEMBERS.find(m=>m.email===ed.dataset.ed));
  if(rm){
-  if(rm.dataset.confirm!=="1"){rm.dataset.confirm="1";rm.textContent="CONFIRM";setTimeout(()=>{rm.dataset.confirm="";rm.textContent="REMOVE"},4000);return}
+  if(rm.dataset.confirm!=="1"){rm.dataset.confirm="1";rm.textContent="Confirm";setTimeout(()=>{rm.dataset.confirm="";rm.textContent="Remove"},4000);return}
   try{await A.removeMember(rm.dataset.rm);await loadMembers()}catch(err){$("uErr").textContent=errText(err)}
  }
 });
