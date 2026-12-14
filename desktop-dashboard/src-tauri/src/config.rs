@@ -9,7 +9,7 @@
 /// Application (client) ID of the "3Phase Team Dashboard" app registration.
 pub const CLIENT_ID: &str = match option_env!("THREEPHASE_CLIENT_ID") {
     Some(v) => v,
-    None => "00000000-0000-0000-0000-000000000000",
+    None => "e8b822db-ff28-47a8-81e9-942a57da16af",
 };
 
 /// Directory (tenant) ID of the 3 Phase Conveyor Microsoft 365 tenant.
@@ -17,14 +17,14 @@ pub const CLIENT_ID: &str = match option_env!("THREEPHASE_CLIENT_ID") {
 /// accounts from your own company can sign in.
 pub const TENANT_ID: &str = match option_env!("THREEPHASE_TENANT_ID") {
     Some(v) => v,
-    None => "00000000-0000-0000-0000-000000000000",
+    None => "0192b4d2-1108-4fb7-a29d-aab6f709399d",
 };
 
 /// Address of the 3PhaseApps server that holds the access list and the
 /// dashboard data, without a trailing slash, e.g. "https://3phaseapps.example.com".
 pub const SERVER_URL: &str = match option_env!("THREEPHASE_SERVER_URL") {
     Some(v) => v,
-    None => "https://your-3phaseapps-server.example.com",
+    None => "https://3phaseapps.com",
 };
 
 /// Permissions asked for at sign-in. offline_access gives a refresh token
