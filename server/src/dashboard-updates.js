@@ -14,12 +14,12 @@
 //   DASHBOARD_UPDATES_TOKEN  GitHub fine-grained token with read-only
 //                            "Contents" access to the app repository
 //   DASHBOARD_UPDATES_REPO   owner/name of that repository
-//                            (default NBLWRKS/3phase-dashboard)
+//                            (default NBLWRKS/ManagementTool)
 
 const GH = process.env.DASHBOARD_UPDATES_GITHUB_API || 'https://api.github.com';
 const cfg = () => ({
   token: (process.env.DASHBOARD_UPDATES_TOKEN || '').trim(),
-  repo: (process.env.DASHBOARD_UPDATES_REPO || 'NBLWRKS/3phase-dashboard').trim(),
+  repo: (process.env.DASHBOARD_UPDATES_REPO || 'NBLWRKS/ManagementTool').trim(),
 });
 export const updatesConfigured = () => !!cfg().token;
 
