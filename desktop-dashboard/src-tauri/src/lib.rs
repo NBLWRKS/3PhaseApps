@@ -5,7 +5,7 @@ mod server;
 use auth::{AuthError, AuthState, User};
 use serde::Serialize;
 use serde_json::Value;
-use server::{path_part, Api, ServerError};
+use server::{is_intuit_sign_in, path_part, Api, ServerError};
 use tauri::State;
 use tauri_plugin_opener::OpenerExt;
 
@@ -19,6 +19,8 @@ enum CmdError {
     Server(#[from] ServerError),
     #[error("You're signed out. Please sign in again.")]
     SignedOut,
+    #[error("{0}")]
+    Other(String),
 }
 
 impl Serialize for CmdError {
@@ -84,6 +86,56 @@ async fn remove_member(email: String, auth: State<'_, AuthState>, http: State<'_
     Ok(api.delete(&format!("/members/{}", path_part(&email)), &t).await?)
 }
 
+/// Financials figures this person may see (from QuickBooks, via the server).
+#[tauri::command]
+async fn get_financials(auth: State<'_, AuthState>, http: State<'_, Http>, api: State<'_, Api>) -> Result<Value, CmdError> {
+    let t = token(&auth, &http).await?;
+    Ok(api.get("/financials", &t).await?)
+}
+
+#[tauri::command]
+async fn qbo_status(auth: State<'_, AuthState>, http: State<'_, Http>, api: State<'_, Api>) -> Result<Value, CmdError> {
+    let t = token(&auth, &http).await?;
+    Ok(api.get("/qbo/status", &t).await?)
+}
+
+/// Opens Intuit's "Connect to QuickBooks" page in the browser.
+#[tauri::command]
+async fn qbo_connect(app: tauri::AppHandle, auth: State<'_, AuthState>, http: State<'_, Http>, api: State<'_, Api>) -> Result<(), CmdError> {
+    let t = token(&auth, &http).await?;
+    let r = api.post("/qbo/connect", &t).await?;
+    let link = r.get("url").and_then(Value::as_str).unwrap_or_default();
+    if !is_intuit_sign_in(link) {
+        return Err(CmdError::Other("The server sent a QuickBooks link that isn't Intuit's sign-in page, so it wasn't opened.".into()));
+    }
+    app.opener().open_url(link, None::<&str>).map_err(|e| CmdError::Other(format!("Couldn't open the browser: {e}")))
+}
+
+#[tauri::command]
+async fn qbo_sync(auth: State<'_, AuthState>, http: State<'_, Http>, api: State<'_, Api>) -> Result<Value, CmdError> {
+    let t = token(&auth, &http).await?;
+    Ok(api.post("/qbo/sync", &t).await?)
+}
+
+#[tauri::command]
+async fn qbo_disconnect(auth: State<'_, AuthState>, http: State<'_, Http>, api: State<'_, Api>) -> Result<Value, CmdError> {
+    let t = token(&auth, &http).await?;
+    Ok(api.post("/qbo/disconnect", &t).await?)
+}
+
+#[tauri::command]
+async fn qbo_projects(auth: State<'_, AuthState>, http: State<'_, Http>, api: State<'_, Api>) -> Result<Value, CmdError> {
+    let t = token(&auth, &http).await?;
+    Ok(api.get("/qbo/projects", &t).await?)
+}
+
+/// links: { "<QuickBooks id>": "<job id>" or null }
+#[tauri::command]
+async fn qbo_save_links(links: Value, auth: State<'_, AuthState>, http: State<'_, Http>, api: State<'_, Api>) -> Result<Value, CmdError> {
+    let t = token(&auth, &http).await?;
+    Ok(api.put("/qbo/links", &t, &links).await?)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let http = reqwest::Client::builder()
@@ -98,7 +150,8 @@ pub fn run() {
         .manage(Api::new(http.clone()))
         .manage(Http(http))
         .invoke_handler(tauri::generate_handler![
-            get_user, sign_in, sign_out, get_access, list_members, list_jobs, save_member, remove_member
+            get_user, sign_in, sign_out, get_access, list_members, list_jobs, save_member, remove_member,
+            get_financials, qbo_status, qbo_connect, qbo_sync, qbo_disconnect, qbo_projects, qbo_save_links
         ])
         .run(tauri::generate_context!())
         .expect("error while running the 3Phase dashboard");

@@ -23,6 +23,7 @@ import express from 'express';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import db from './db.js';
+import * as qbo from './qbo.js';
 
 const router = express.Router();
 
@@ -206,6 +207,80 @@ router.get('/jobs', (req, res) => {
   if (!req.access.canManageUsers) return res.status(403).json({ error: 'Only the owner or an admin can change who sees what.' });
   const rows = db.prepare('SELECT id, name FROM expense_projects WHERE archived = 0 ORDER BY sort_order, name').all();
   res.json(rows);
+});
+
+// ---------- QuickBooks (Financials tab) ----------
+
+const managersOnly = (req, res) => {
+  if (req.access.canManageUsers) return false;
+  res.status(403).json({ error: 'Only the owner or an admin can manage the QuickBooks connection.' });
+  return true;
+};
+const notSetUp = (res) => res.status(503).json({ error: 'QuickBooks is not set up on the server yet (QBO_CLIENT_ID and QBO_CLIENT_SECRET).' });
+
+router.get('/qbo/status', (req, res) => {
+  if (managersOnly(req, res)) return;
+  res.json(qbo.status());
+});
+
+// Starts the "Connect to QuickBooks" sign-in. The app opens the returned link
+// in the browser; a QuickBooks admin approves it there.
+router.post('/qbo/connect', (req, res) => {
+  if (managersOnly(req, res)) return;
+  if (!qbo.qboConfigured()) return notSetUp(res);
+  res.json({ url: qbo.connectUrl(req.msUser.email) });
+});
+
+router.post('/qbo/sync', async (req, res) => {
+  if (managersOnly(req, res)) return;
+  if (!qbo.qboConfigured()) return notSetUp(res);
+  await qbo.syncNow();
+  res.json(qbo.status());
+});
+
+router.post('/qbo/disconnect', async (req, res) => {
+  if (managersOnly(req, res)) return;
+  try { await qbo.disconnect(); res.json(qbo.status()); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// QuickBooks customers/projects with the dashboard job each one is linked to.
+router.get('/qbo/projects', (req, res) => {
+  if (managersOnly(req, res)) return;
+  const snap = qbo.snapshot();
+  const links = qbo.links();
+  const jobs = db.prepare('SELECT id, name FROM expense_projects WHERE archived = 0 ORDER BY sort_order, name').all();
+  const projects = (snap ? snap.projects : []).map((p) => ({ ...p, job: links.get(p.id) || null, suggested: links.has(p.id) ? null : suggestJob(p, jobs) }));
+  res.json({ projects, jobs });
+});
+
+router.put('/qbo/links', (req, res) => {
+  if (managersOnly(req, res)) return;
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const known = new Set(db.prepare('SELECT id FROM expense_projects').all().map((r) => String(r.id)));
+  const clean = {};
+  for (const [k, v] of Object.entries(b)) clean[k] = v && known.has(String(v)) ? String(v) : null;
+  qbo.saveLinks(clean, req.msUser.email);
+  res.json({ ok: true });
+});
+
+// Exported for tests: best-guess job for a QuickBooks project, by name.
+export function suggestJob(p, jobs) {
+  const k = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const names = [k(p.displayName), k(p.name), k(String(p.name).split(':').pop())].filter(Boolean);
+  const hit = jobs.find((j) => names.includes(k(j.name))) || jobs.find((j) => k(j.name).length >= 4 && names.some((n) => n.includes(k(j.name))));
+  return hit ? String(hit.id) : null;
+}
+
+// The Financials numbers this person may see.
+router.get('/financials', (req, res) => {
+  const a = req.access;
+  if (!a.tabs.includes('financials') || !a.showMoney) return res.status(403).json({ error: "You don't have access to financials." });
+  if (!qbo.qboConfigured()) return res.json({ source: 'none', reason: 'not-set-up' });
+  const snap = qbo.snapshot();
+  if (!snap) return res.json({ source: 'none', reason: qbo.status().connected ? 'first-sync' : 'not-connected' });
+  const jobNames = new Map(db.prepare('SELECT id, name FROM expense_projects').all().map((r) => [String(r.id), r.name]));
+  res.json(qbo.financialsFor(snap, qbo.links(), a.jobs, jobNames));
 });
 
 export default router;

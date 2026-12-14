@@ -55,6 +55,10 @@ impl Api {
         self.send(self.http.put(format!("{}{path}", self.base)).json(body), token).await
     }
 
+    pub async fn post(&self, path: &str, token: &str) -> Result<Value, ServerError> {
+        self.send(self.http.post(format!("{}{path}", self.base)).json(&serde_json::json!({})), token).await
+    }
+
     pub async fn delete(&self, path: &str, token: &str) -> Result<Value, ServerError> {
         self.send(self.http.delete(format!("{}{path}", self.base)), token).await
     }
@@ -65,8 +69,26 @@ pub fn path_part(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.trim().to_lowercase().as_bytes()).collect::<String>().replace('+', "%20")
 }
 
+/// The QuickBooks sign-in page must be Intuit's own. The app only opens a
+/// link the server sent if it points there, over HTTPS.
+pub fn is_intuit_sign_in(link: &str) -> bool {
+    match url::Url::parse(link) {
+        Ok(u) => u.scheme() == "https" && u.host_str() == Some("appcenter.intuit.com") && u.username().is_empty() && u.port().is_none(),
+        Err(_) => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_opens_intuit_sign_in() {
+        assert!(super::is_intuit_sign_in("https://appcenter.intuit.com/connect/oauth2?client_id=x"));
+        assert!(!super::is_intuit_sign_in("http://appcenter.intuit.com/connect/oauth2"));
+        assert!(!super::is_intuit_sign_in("https://appcenter.intuit.com.evil.example/connect"));
+        assert!(!super::is_intuit_sign_in("https://user@appcenter.intuit.com/x"));
+        assert!(!super::is_intuit_sign_in("file:///etc/passwd"));
+    }
+
     #[test]
     fn encodes_emails_safely() {
         assert_eq!(super::path_part(" Bob+x@Ex.com "), "bob%2Bx%40ex.com");

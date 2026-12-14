@@ -424,6 +424,15 @@ details{border-radius:var(--r)}
 .note .bub::before{display:none}
 .card .hd a{text-decoration:none;font-size:13px;font-weight:500}
 .card .hd a:hover{text-decoration:underline}
+
+/* QuickBooks */
+.srcbar{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.srcbar.live{color:var(--ink)}
+.dotl{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px rgba(95,207,143,.18);flex:none}
+.qerr{display:block;color:var(--bad);margin-top:6px}
+#qboBox{display:grid;gap:16px}
+#qbT select{min-height:36px;background:#0c0c0e;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:0 8px;max-width:100%}
+#qbT td{vertical-align:middle}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -485,12 +494,14 @@ details{border-radius:var(--r)}
   </section>
 
   <section class="view" id="v-financials" hidden>
+   <div class="srcbar" id="fiSrc" role="status" hidden></div>
    <div class="kpis" id="fiK"></div>
    <div class="grid">
     <div class="card s8"><div class="hd"><h2>Revenue and cost</h2><div class="legend"><span><i style="background:var(--gold)"></i>Revenue</span><span><i style="background:#6f6f77"></i>Cost</span></div></div><div class="chart" id="fiRev"></div></div>
     <div class="card s4"><div class="hd"><h2>Receivables aging</h2></div><div class="rows" id="fiAR"></div></div>
-    <div class="card s12"><div class="hd"><h2>Budget used by project</h2><div class="legend"><span><i style="background:var(--gold)"></i>Spent</span><span><i style="background:repeating-linear-gradient(135deg,#8a8a92 0 3px,transparent 3px 6px)"></i>Committed</span><span><i style="background:#fff;width:3px"></i>% complete</span></div></div><div class="rows" id="fiBud"></div></div>
-    <div class="card s12"><div class="hd"><h2>Outstanding invoices</h2><span class="msg">Payables</span></div><div class="scroll"><table class="stack" id="fiAP"></table></div></div>
+    <div class="card s12" id="fiJobsCard" hidden><div class="hd"><h2>Job profitability</h2><span class="msg">Job to date, from QuickBooks</span></div><div class="scroll"><table class="perf stack" id="fiJobs"></table></div></div>
+    <div class="card s12" id="fiBudCard"><div class="hd"><h2>Budget used by project</h2><div class="legend"><span><i style="background:var(--gold)"></i>Spent</span><span><i style="background:repeating-linear-gradient(135deg,#8a8a92 0 3px,transparent 3px 6px)"></i>Committed</span><span><i style="background:#fff;width:3px"></i>% complete</span></div></div><div class="rows" id="fiBud"></div></div>
+    <div class="card s12"><div class="hd"><h2 id="fiAPT">Outstanding invoices</h2><span class="msg">Payables</span></div><div class="scroll"><table class="stack" id="fiAP"></table></div></div>
    </div>
   </section>
 
@@ -553,6 +564,18 @@ details{border-radius:var(--r)}
     </form>
    </div>
    </div>
+   <div id="qboBox" hidden>
+    <div class="card"><div class="hd"><h2>QuickBooks</h2><span class="rl" id="qbEnv" hidden></span></div>
+     <p class="msg" id="qbState">Checking…</p>
+     <div class="btnrow"><button type="button" class="pbtn fill" id="qbConn" hidden>Connect to QuickBooks</button><button type="button" class="pbtn" id="qbSync" hidden>Sync now</button><button type="button" class="pbtn" id="qbDis" hidden>Disconnect</button><span class="msg" id="qbMsg" role="status"></span></div>
+    </div>
+    <div class="card" id="qbLinkCard" hidden><div class="hd"><h2>Match QuickBooks projects to jobs</h2><button type="button" class="pbtn fill" id="qbSave">Save matches</button></div>
+     <p class="msg">Match each QuickBooks project or sub-customer to its dashboard job. People limited to certain jobs only see QuickBooks numbers for jobs matched here. Suggested matches are filled in by name, so check them and press Save.</p>
+     <input type="search" id="qbQ" placeholder="Search QuickBooks projects" aria-label="Search QuickBooks projects">
+     <div class="scroll"><table class="stack" id="qbT"></table></div>
+     <div class="msg" id="qbLMsg" role="status"></div>
+    </div>
+   </div>
   </section>
 
   <section class="view" id="v-rentals" hidden>
@@ -572,7 +595,8 @@ details{border-radius:var(--r)}
 
 <script>
 /* Desktop app bridge: inside the Tauri app, sign-in runs in Rust and access comes from the 3PhaseApps server. */
-if(window.__TAURI__&&window.__TAURI__.core){const inv=window.__TAURI__.core.invoke;window.dashboardAuth={getUser:()=>inv("get_user"),signIn:()=>inv("sign_in"),signOut:()=>inv("sign_out"),getAccess:()=>inv("get_access"),listMembers:()=>inv("list_members"),listJobs:()=>inv("list_jobs"),saveMember:m=>inv("save_member",{member:m}),removeMember:e=>inv("remove_member",{email:e})}}
+if(window.__TAURI__&&window.__TAURI__.core){const inv=window.__TAURI__.core.invoke;window.dashboardAuth={getUser:()=>inv("get_user"),signIn:()=>inv("sign_in"),signOut:()=>inv("sign_out"),getAccess:()=>inv("get_access"),listMembers:()=>inv("list_members"),listJobs:()=>inv("list_jobs"),saveMember:m=>inv("save_member",{member:m}),removeMember:e=>inv("remove_member",{email:e}),
+ getFinancials:()=>inv("get_financials"),qboStatus:()=>inv("qbo_status"),qboConnect:()=>inv("qbo_connect"),qboSync:()=>inv("qbo_sync"),qboDisconnect:()=>inv("qbo_disconnect"),qboProjects:()=>inv("qbo_projects"),qboSaveLinks:l=>inv("qbo_save_links",{links:l})}}
 </script>
 <script>
 {
@@ -813,6 +837,36 @@ function render(){
  const rl=D.rentals.filter(inP),mo=rl.reduce((a,r)=>a+r.rate*r.qty,0);
  $("rK").innerHTML=kpi("Monthly rental cost",money(mo),rl.reduce((a,r)=>a+r.qty,0)+" units on rent")+kpi("Longest on rent",rl.length?Math.max(...rl.map(r=>-days(r.start)))+" days":"—");
  $("rT").innerHTML=`<thead><tr><th>Equipment</th><th>Project</th><th>Vendor</th><th>On rent since</th><th class="r">Qty</th><th class="r">Per month</th></tr></thead><tbody>`+rl.map(r=>`<tr><td>${esc(r.eq)}</td><td>${esc(pname(r.proj))}</td><td>${esc(r.vendor)}</td><td>${fdate(r.start)} <span class="msg">(${-days(r.start)}d)</span></td><td class="r">${r.qty}</td><td class="r">${full(r.rate*r.qty)}</td></tr>`).join("")+`</tbody>`;
+ /* ---------- live QuickBooks numbers (replace the sample figures when available) ---------- */
+ const F=LIVE;
+ if(F&&fin){
+  const S=a=>a.reduce((x,y)=>x+y,0),n=F.months.length,done=Math.max(1,n-(F.partialLast?1:0));
+  const rev=F.revenue,cst=F.cost,lR=S(rev),lC=S(cst),rS=rev.slice(0,done),mS=rS.map((r,i)=>r?(r-cst[i])/r*100:0),lM=lR?(lR-lC)/lR*100:0;
+  $("ovK").innerHTML=kpi("Revenue YTD",money(lR),"From QuickBooks",rS)+kpi("Gross margin",lM.toFixed(1)+"%","Revenue less job cost",mS)+kpi("Backlog",money(backlog),pr.length+" projects selected",T.backlog)+coK;
+  barChart($("ovRev"),F.months,[{n:"Revenue",c:"var(--gold)",v:rev.map(v=>Math.round(v/1000))}],{h:330,fmt:v=>"$"+v+"K",tipFmt:v=>"$"+v.toLocaleString()+"K",extra:i=>`<div>Cost: $${Math.round(cst[i]/1000).toLocaleString()}K</div><div>Margin: ${rev[i]?((rev[i]-cst[i])/rev[i]*100).toFixed(1):"0"}%</div>`+(F.partialLast&&i===n-1?"<div>Month to date</div>":"")});
+  $("yr").textContent=String(F.asOf).slice(0,4);
+ }
+ const fsrc=$("fiSrc");
+ if(F){
+  const sel=j=>!j.job||!D.projects.some(p=>p.id===j.job)||ON.has(j.job);
+  const jobs=F.jobs.filter(sel),S=a=>a.reduce((x,y)=>x+y,0),n=F.months.length,done=Math.max(1,n-(F.partialLast?1:0));
+  const rev=F.revenue,cst=F.cost,yR=S(rev),yC=S(cst),rS=rev.slice(0,done),mS=rS.map((r,i)=>r?(r-cst[i])/r*100:0);
+  const arT=S(F.ar.map(a=>a.v)),past=arT-(F.ar[0]?F.ar[0].v:0),apT=S(F.ap.map(a=>a.amt));
+  $("fiK").innerHTML=kpi("Revenue YTD",money(yR),"Job cost "+money(yC),rS)+kpi("Gross profit YTD",money(yR-yC),(yR?((yR-yC)/yR*100).toFixed(1):"0")+"% margin",mS)+kpi("Receivables",money(arT),money(past)+" past due")+(F.cash!=null?kpi("Cash in bank",money(F.cash),"Open bills "+money(apT)):kpi("Open bills",money(apT),F.ap.length+" bills on your jobs"));
+  barChart($("fiRev"),F.months,[{n:"Revenue",c:"var(--gold)",v:rev.map(v=>Math.round(v/1000))},{n:"Cost",c:"#6f6f77",v:cst.map(v=>Math.round(v/1000))}],{fmt:v=>"$"+v+"K",tipFmt:v=>"$"+v.toLocaleString()+"K"});
+  const aM=Math.max(1,...F.ar.map(a=>a.v));
+  $("fiAR").innerHTML=F.ar.map((a,i)=>`<div class="row" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto"><div>${esc(a.b)}</div><div class="bar"><i class="${i>=3?"over":""}" style="width:${a.v/aM*100}%"></i></div><div class="fig">${money(a.v)}</div></div>`).join("");
+  const jM=Math.max(1,...jobs.map(j=>j.life.income));
+  $("fiJobs").innerHTML=jobs.length?`<thead><tr><th>Job</th><th>Revenue to date</th><th class="r">Cost to date</th><th class="r">Margin</th><th class="r">This year</th><th class="r">Open invoices</th><th>Monthly revenue</th></tr></thead><tbody>`+jobs.map(j=>{const m=j.life.income?(j.life.income-j.life.cost)/j.life.income*100:0,good=m>=10;return `<tr><td><b>${esc(j.jobName||j.name)}</b>${j.jobName&&j.jobName!==j.name?`<br><span class="msg">${esc(j.name)}</span>`:""}${!j.job&&F.scope==="company"?' <span class="st n">Not matched</span>':""}</td><td><div class="ib"><span>${full(j.life.income)}</span><i style="width:${j.life.income/jM*100}%"></i></div></td><td class="r">${full(j.life.cost)}</td><td class="r"><span class="chg ${good?"up":"dn"}"><span class="ci" aria-hidden="true">${good?"▲":"▼"}</span>${m.toFixed(1)}%</span></td><td class="r">${money(j.ytd.income)}</td><td class="r">${j.openInvoices?full(j.openInvoices):"—"}</td><td>${tsp(j.monthly.income,good?"var(--gold)":"var(--bad)")}</td></tr>`}).join("")+"</tbody>":`<tbody><tr><td class="msg">${F.scope==="jobs"?"None of your jobs are matched to a QuickBooks project yet. Ask an admin to match them in Settings.":"No QuickBooks projects found."}</td></tr></tbody>`;
+  const jn=id=>{const j=F.jobs.find(x=>x.job===id||x.qboId===id);return j?(j.jobName||j.name):id||"—"};
+  $("fiAP").innerHTML=`<thead><tr><th>Vendor</th><th>Job</th><th>Bill</th><th>Due</th><th class="r">Amount</th></tr></thead><tbody>`+[...F.ap].sort((a,b)=>(a.due||"")<(b.due||"")?-1:1).map(a=>{const dd=a.due?Math.round((pdate(a.due)-pdate(F.asOf))/864e5):0;return `<tr><td>${esc(a.vendor)}</td><td>${esc(a.qboId?jn(a.qboId):"Overhead")}</td><td>${esc(a.inv||"—")}</td><td>${a.due?fdate(a.due):"—"} ${dd<0?`<span class="st b">${-dd}d late</span>`:""}</td><td class="r">${full(a.amt)}</td></tr>`}).join("")+`<tr><td><b>Total</b></td><td></td><td></td><td></td><td class="r"><b>${full(apT)}</b></td></tr></tbody>`;
+  $("fiAPT").textContent="Open bills";$("fiJobsCard").hidden=false;$("fiBudCard").hidden=true;
+  fsrc.hidden=false;fsrc.className="srcbar live";fsrc.innerHTML=`<span class="dotl"></span>Live from QuickBooks${F.companyName?" · "+esc(F.companyName):""} · synced ${ago(F.syncedAt)} · ${esc(String(F.basis||"").toLowerCase())} basis${F.scope==="jobs"?" · your jobs only":""}`;
+ }else{
+  $("fiAPT").textContent="Outstanding invoices";$("fiJobsCard").hidden=true;$("fiBudCard").hidden=false;
+  const why={"not-set-up":"QuickBooks isn't set up on the server yet.","not-connected":"QuickBooks isn't connected yet. An admin can connect it in Settings.","first-sync":"QuickBooks is connected. The first sync is running, so check back in a minute."}[LIVEWHY];
+  fsrc.hidden=!why&&!LIVEERR;fsrc.className="srcbar";fsrc.textContent=(LIVEERR?"Couldn't load QuickBooks numbers: "+LIVEERR:why||"")+" Showing sample numbers.";
+ }
 }
 
 let coF="All",qF="All";
@@ -896,12 +950,103 @@ const demoApi={
   demoList=demoList.filter(x=>norm(x.email)!==norm(e))}
 };
 const A=api||demoApi;
+/* preview stand-in for QuickBooks, so the live layout can be tried without a server */
+const DQ={configured:true,environment:"sandbox",connected:true,companyName:"Sample company",connectedBy:"owner@example.com",connectedAt:null,lastSyncAt:new Date(Date.now()-18*6e4).toISOString(),lastSyncError:null,syncing:false,syncMinutes:60};
+const DLINK={};
+function demoFin(){
+ if(!DQ.connected)return{source:"none",reason:"not-connected"};
+ const acc=demoAccess(ME.username),lim=acc.jobs&&acc.jobs.length?new Set(acc.jobs):null;
+ const projs=D.projects.map((p,i)=>({p,q:"q"+(i+1)}));
+ const link=x=>x.q in DLINK?DLINK[x.q]:x.p.id;
+ const jobs=projs.filter(x=>!lim||lim.has(link(x))).map((x,i)=>{const p=x.p,done=(p.mech+p.elec)/200,inc=Math.round(p.contract*done),c=Math.round(p.spent),mo=D.months.map((_,k)=>Math.round(inc/14*(0.7+0.5*Math.abs(Math.sin(k*1.3+i)))));return{qboId:x.q,job:link(x)||null,jobName:link(x)?(D.projects.find(y=>y.id===link(x))||{}).name||null:null,name:"Customer:"+p.name,kind:"project",life:{income:inc,cost:c,net:inc-c},ytd:{income:mo.reduce((a,b)=>a+b,0),cost:Math.round(mo.reduce((a,b)=>a+b,0)*c/Math.max(1,inc))},monthly:{income:mo,cost:mo.map(v=>Math.round(v*c/Math.max(1,inc)))},openInvoices:Math.round(p.contract*.03)}});
+ if(!lim)jobs.push({qboId:"q9",job:null,jobName:null,name:"Service calls",kind:"customer",life:{income:84000,cost:51000,net:33000},ytd:{income:31000,cost:19000},monthly:{income:D.months.map((_,k)=>2000+k*150),cost:D.months.map((_,k)=>1200+k*90)},openInvoices:0});
+ const ids=new Set(jobs.map(j=>j.job));
+ return{source:"quickbooks",companyName:DQ.companyName,basis:"Accrual",asOf:D.asOf,syncedAt:DQ.lastSyncAt,scope:lim?"jobs":"company",months:D.months,partialLast:!!D.partialLast,
+  revenue:lim?D.months.map((_,k)=>jobs.reduce((a,j)=>a+j.monthly.income[k],0)):D.revenue.map(v=>v*1000),cost:lim?D.months.map((_,k)=>jobs.reduce((a,j)=>a+j.monthly.cost[k],0)):D.cost.map(v=>v*1000),
+  cash:lim?null:D.cash,ar:D.ar.map(a=>({b:a.b,v:lim?Math.round(a.v*jobs.length/D.projects.length):a.v})),ap:D.ap.filter(a=>!lim||ids.has(a.proj)).map(a=>({vendor:a.vendor,inv:a.inv,due:a.due,amt:a.amt,qboId:(projs.find(x=>x.p.id===a.proj)||{}).q||null,proj:a.proj})),jobs};
+}
+Object.assign(demoApi,{
+ getFinancials:async()=>demoFin(),
+ qboStatus:async()=>({...DQ}),
+ qboConnect:async()=>{DQ.connected=true;DQ.connectedBy=ME.username;DQ.lastSyncAt=new Date().toISOString()},
+ qboSync:async()=>{DQ.lastSyncAt=new Date().toISOString();return{...DQ}},
+ qboDisconnect:async()=>{DQ.connected=false;return{...DQ}},
+ qboProjects:async()=>({projects:D.projects.map((p,i)=>({id:"q"+(i+1),name:"Customer:"+p.name,displayName:p.name,isProject:true,isJob:true,job:("q"+(i+1)) in DLINK?DLINK["q"+(i+1)]:p.id,suggested:null})).concat([{id:"q9",name:"Service calls",displayName:"Service calls",isProject:false,isJob:true,job:DLINK.q9||null,suggested:null}]),jobs:D.projects.map(p=>({id:p.id,name:p.name}))}),
+ qboSaveLinks:async m=>{for(const k in m)DLINK[k]=m[k]||"";return{ok:true}}
+});
+/* ---------- QuickBooks: live financials and the Settings section ---------- */
+let LIVE=null,LIVEWHY=null,LIVEERR=null,QS=null,QP=null,qPoll=null;
+const ago=t=>{if(!t)return"never";const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"};
+async function loadLive(){
+ LIVE=null;LIVEWHY=null;LIVEERR=null;
+ if(ME&&ACC&&ACC.showMoney&&allowed().has("financials")&&A.getFinancials){
+  try{const f=await A.getFinancials();if(f&&f.source==="quickbooks")LIVE=f;else LIVEWHY=f&&f.reason||null}catch(e){LIVEERR=errText(e)}
+ }
+ render();route();
+}
+async function loadQbo(){
+ const box=$("qboBox");box.hidden=!(ACC&&ACC.canManageUsers&&A.qboStatus);if(box.hidden)return;
+ try{QS=await A.qboStatus()}catch(e){$("qbState").textContent="Couldn't check QuickBooks: "+errText(e);return}
+ drawQbo();if(QS.connected)loadQboProjects();else $("qbLinkCard").hidden=true;
+}
+function drawQbo(){
+ const s=QS||{};
+ $("qbEnv").textContent=s.environment==="production"?"Live company":"Sandbox (test data)";$("qbEnv").hidden=!s.configured;
+ $("qbState").innerHTML=!s.configured?"QuickBooks isn't set up on the server yet. The Intuit app keys go in the server settings on Render. The README has the steps."
+  :s.connected?`Connected to <b>${esc(s.companyName||"QuickBooks")}</b>${s.connectedBy?" by "+esc(s.connectedBy):""}. Last sync ${ago(s.lastSyncAt)}${s.syncing?" (syncing now)":""}. Numbers refresh every ${s.syncMinutes||60} minutes.`+(s.lastSyncError?`<span class="qerr">Last sync failed: ${esc(s.lastSyncError)}</span>`:"")
+  :"Not connected. Press Connect, then have a QuickBooks admin sign in and approve it in the browser window that opens.";
+ $("qbConn").hidden=!s.configured||!!s.connected;$("qbSync").hidden=!s.connected;$("qbDis").hidden=!s.connected;
+}
+$("qbConn").addEventListener("click",async()=>{
+ const b=$("qbConn");b.disabled=true;$("qbMsg").textContent="";
+ try{await A.qboConnect();$("qbMsg").textContent="Finish in the browser window that opened. A QuickBooks admin has to sign in and approve the connection. This page updates on its own.";
+  clearInterval(qPoll);let n=0;qPoll=setInterval(async()=>{n++;try{QS=await A.qboStatus()}catch(e){}if(QS&&QS.connected||n>60){clearInterval(qPoll);drawQbo();if(QS&&QS.connected){$("qbMsg").textContent="Connected.";loadQboProjects();loadLive()}}},5000)}
+ catch(e){$("qbMsg").textContent=errText(e)}
+ finally{b.disabled=false}
+});
+$("qbSync").addEventListener("click",async()=>{
+ const b=$("qbSync");b.disabled=true;$("qbMsg").textContent="Syncing with QuickBooks…";
+ try{QS=await A.qboSync();drawQbo();$("qbMsg").textContent=QS.lastSyncError?"":"Synced.";await loadLive();loadQboProjects()}
+ catch(e){$("qbMsg").textContent=errText(e)}
+ finally{b.disabled=false}
+});
+$("qbDis").addEventListener("click",async()=>{
+ const b=$("qbDis");
+ if(b.dataset.confirm!=="1"){b.dataset.confirm="1";b.textContent="Press again to disconnect";setTimeout(()=>{b.dataset.confirm="";b.textContent="Disconnect"},4000);return}
+ b.dataset.confirm="";b.textContent="Disconnect";b.disabled=true;
+ try{QS=await A.qboDisconnect();drawQbo();$("qbLinkCard").hidden=true;$("qbMsg").textContent="Disconnected. The copied numbers were removed from the server.";await loadLive()}
+ catch(e){$("qbMsg").textContent=errText(e)}
+ finally{b.disabled=false}
+});
+async function loadQboProjects(){
+ try{QP=await A.qboProjects()}catch(e){$("qbLMsg").textContent="Couldn't load QuickBooks projects: "+errText(e);return}
+ $("qbLinkCard").hidden=false;drawQboProjects();
+}
+function drawQboProjects(){
+ if(!QP)return;
+ const q=$("qbQ").value.trim().toLowerCase();
+ let list=QP.projects.filter(p=>p.isProject||p.isJob||p.job);
+ if(!list.length)list=QP.projects;
+ list=list.filter(p=>!q||p.name.toLowerCase().includes(q));
+ const opts=sel=>`<option value="">Not matched</option>`+QP.jobs.map(j=>`<option value="${esc(j.id)}"${String(j.id)===String(sel)?" selected":""}>${esc(j.name)}</option>`).join("");
+ $("qbT").innerHTML=list.length?`<thead><tr><th>QuickBooks</th><th>Dashboard job</th></tr></thead><tbody>`+list.map(p=>{const v=p.job||p.suggested||"";return `<tr><td>${esc(p.name)}<br><span class="msg">${p.isProject?"Project":p.isJob?"Sub-customer":"Customer"}</span></td><td><select data-q="${esc(p.id)}" aria-label="Dashboard job for ${esc(p.name)}">${opts(v)}</select>${!p.job&&p.suggested?' <span class="st y">Suggested</span>':""}</td></tr>`}).join("")+"</tbody>":`<tbody><tr><td class="msg">No QuickBooks projects${q?" match that search":" yet. They appear after the first sync"}.</td></tr></tbody>`;
+ $("qbLMsg").textContent="";
+}
+$("qbQ").addEventListener("input",drawQboProjects);
+$("qbSave").addEventListener("click",async()=>{
+ const m={};document.querySelectorAll("#qbT select[data-q]").forEach(s=>m[s.dataset.q]=s.value||null);
+ $("qbSave").disabled=true;$("qbLMsg").textContent="Saving…";
+ try{await A.qboSaveLinks(m);$("qbLMsg").textContent="Saved.";QP=await A.qboProjects();drawQboProjects();$("qbLMsg").textContent="Saved.";await loadLive()}
+ catch(e){$("qbLMsg").textContent=errText(e)}
+ finally{$("qbSave").disabled=false}
+});
+
 const errText=e=>String(e&&e.message||e);
 
 async function applyUser(u){
  ME=u;ACC=null;
  $("noAcc").hidden=true;
- if(!u){$("login").hidden=false;$("user").hidden=true;return}
+ if(!u){LIVE=null;$("login").hidden=false;$("user").hidden=true;return}
  try{ACC=await A.getAccess()}catch(e){lmsg("Couldn't load your access: "+errText(e),true);$("login").hidden=false;return}
  if(!ACC.role){$("login").hidden=false;$("user").hidden=true;$("noAcc").hidden=false;$("signIn").hidden=true;return}
  $("signIn").hidden=false;$("login").hidden=true;$("user").hidden=false;
@@ -915,11 +1060,12 @@ async function applyUser(u){
  $("uStore").hidden=ACC.store!=="local";
  render();route();
  if(ACC.canManageUsers)loadMembers();
+ loadQbo();loadLive();
 }
 const baseRoute=route;
 route=function(){const ok=ME&&ACC?allowed():null,v=location.hash.slice(1);
  if(ok&&!ok.has(titles[v]?v:"overview")){const first=[...Object.keys(titles)].find(t=>ok.has(t));if(first&&v!==first){location.hash=first;return}}
- baseRoute()};
+ baseRoute();const sp=document.querySelector(".sub .sample");if(sp)sp.hidden=location.hash.slice(1)==="financials"&&!!LIVE};
 
 /* Settings */
 function drawAccount(){
@@ -1002,7 +1148,7 @@ $("signIn").addEventListener("click",async()=>{
 const doSignOut=async()=>{$("uMenu").hidden=true;if(api){try{await api.signOut()}catch(e){}}$("signIn").hidden=false;await applyUser(null);lmsg("You are signed out.")};
 $("signOut").addEventListener("click",doSignOut);$("noAccOut").addEventListener("click",doSignOut);
 render();route();
-if(api){api.getUser().then(u=>applyUser(u||null)).catch(()=>applyUser(null))}
+if(api){$("own").style.display="none";api.getUser().then(u=>applyUser(u||null)).catch(()=>applyUser(null))}
 else{
  $("demo").hidden=false;
  const demo=[["Owner",DEMO_OWNER,"Sample Owner"],["Admin","office.admin@example.com","Sample Admin"],["User","pm.one@example.com","Sample PM"],["Not on the list","new.hire@example.com","Sample New Hire"]];

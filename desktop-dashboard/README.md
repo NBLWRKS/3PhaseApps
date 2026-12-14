@@ -130,8 +130,75 @@ The desktop app isn't part of the Render deploy. The Dockerfile and `render.yaml
 
 Open `ui/index.html` in a browser. The sign-in screen offers a **preview mode** where you can act as the Owner, an Admin, a User or someone not on the list, and try Settings. No server is needed for this.
 
+## QuickBooks (Financials tab)
+
+The Financials tab reads live numbers from QuickBooks Online. The 3PhaseApps server connects to QuickBooks once. Then, every hour, it copies these numbers into its own database:
+
+- each project's or sub-customer's income and costs, for job-to-date and month by month this year
+- open invoices (for receivables aging)
+- open bills (payables), with the job each one is charged to
+- bank balances
+
+The desktop app only reads that copy from the server. People never sign in to QuickBooks themselves, and no QuickBooks credential ever reaches their computer.
+
+What each person sees:
+- **Owner, Admins and Users with all jobs:** company-wide totals, cash in bank and every job.
+- **Users limited to certain jobs:** only the QuickBooks projects matched to their jobs. They get no company-wide totals and no bank balance.
+- **Without the Financials tab or dollar figures:** nothing. The server refuses the request.
+
+**Security.** The connection uses Intuit's standard OAuth sign-in. The server keeps only the refresh token, encrypted with AES-256-GCM, and refreshes access tokens itself. Intuit offers no read-only permission for accounting data, so the connection uses the normal accounting permission. However, this code only reads: it never creates, changes or deletes anything in QuickBooks. A QuickBooks admin can disconnect it any time, from QuickBooks (Settings, then Apps, then Connected apps) or from the dashboard's Settings. Disconnecting from the dashboard also deletes the copied numbers.
+
+### Step 1: Create the Intuit developer app
+
+You don't need QuickBooks access for this step.
+
+1. Go to https://developer.intuit.com and sign up with a work email. A shared team mailbox is better than a personal one, so the app doesn't depend on one person.
+2. Open **My Hub**, then **App dashboard**, and create an app. Choose **QuickBooks Online and Payments** and the **Accounting** scope (`com.intuit.quickbooks.accounting`).
+3. Under **Development settings**, open **Keys & credentials**:
+   - Copy the **Client ID** and **Client Secret**.
+   - Add this **Redirect URI**: `https://<your 3PhaseApps server>/api/qbo/callback`
+4. Intuit creates a **sandbox company** with sample data. Use it to try everything before touching real books.
+
+### Step 2: Tell the server (Render, environment variables)
+
+| Variable | Value |
+|---|---|
+| `QBO_CLIENT_ID` | Client ID from step 1 |
+| `QBO_CLIENT_SECRET` | Client Secret from step 1 |
+| `QBO_ENVIRONMENT` | `sandbox` to start; `production` once Intuit approves the app |
+| `QBO_REDIRECT_URI` | Optional. Defaults to `PUBLIC_URL` + `/api/qbo/callback`. It must match step 1 exactly. |
+| `QBO_TOKEN_KEY` | Recommended. A long random secret that encrypts the stored QuickBooks token. Render's "Generate" button works. If you leave it out, a key is derived from `JWT_SECRET`. |
+| `QBO_SYNC_MINUTES` | Optional. How often to sync. The default is 60 and the minimum is 15. |
+| `QBO_HISTORY_START` | Optional. Earliest date counted in job-to-date totals. The default is `2015-01-01`. |
+
+**Changing `QBO_TOKEN_KEY` later breaks the stored connection, and someone will have to reconnect.**
+
+### Step 3: Connect
+
+1. In the dashboard app, sign in as the Owner or an Admin.
+2. Open **Settings** (your name, top right). Under **QuickBooks**, press **Connect to QuickBooks**. A browser window opens on Intuit's sign-in page. The app refuses to open any link that isn't Intuit's.
+3. A **QuickBooks company admin** signs in there and presses **Connect**. QuickBooks only lets company admins connect apps. The page then says "QuickBooks is connected", and the first sync starts within a minute.
+4. Under **Match QuickBooks projects to jobs**, check the suggested matches and press **Save matches**. Users limited to certain jobs only see QuickBooks numbers for jobs that are matched here.
+
+### Step 4: Production keys (real company data)
+
+Before the app can read the real company file, Intuit requires these steps:
+
+1. In the Intuit app, fill in **App details** and the **production questionnaire**. For an internal tool, the short answers are: it's used only by your own company, data is stored on your own server, and it only reads.
+2. Intuit asks for these links. The server already serves them:
+   - Privacy policy: `https://<server>/api/qbo/privacy`
+   - End-user license / terms: `https://<server>/api/qbo/terms`
+   - Launch URL: `https://<server>/api/qbo/launch`
+   - Disconnect URL: `https://<server>/api/qbo/disconnected`
+   - Host domain: your server's domain
+3. Under **Production settings**, copy the production Client ID and Secret and add the same redirect URI.
+4. On Render, replace `QBO_CLIENT_ID` and `QBO_CLIENT_SECRET` with the production keys and set `QBO_ENVIRONMENT=production`.
+5. Reconnect from Settings, with a QuickBooks admin approving it again.
+
+**API usage.** Each sync makes about 15 to 20 read calls, which is roughly 15,000 a month at the hourly default. Intuit's free Builder tier allows 500,000 read calls a month.
+
 ## Next steps
 
-- Serve the dashboard's numbers from the server, filtered by each person's access: budgets, spend, weekly hours, change orders, POs and rentals from Expense Tracking, and progress from Project Tracking. After that, QuickBooks and SharePoint.
+- Serve the dashboard's numbers from the server, filtered by each person's access: budgets, spend, weekly hours, change orders, POs and rentals from Expense Tracking, and progress from Project Tracking. After that, SharePoint.
 - Bundle the fonts in the app so it works fully offline.
 - Swap in a high-resolution logo.
