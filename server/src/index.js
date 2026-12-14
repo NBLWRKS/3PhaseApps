@@ -16,6 +16,7 @@ import expenseRoutes from './routes.expenses.js';
 import applicationRoutes from './routes.applications.js';
 import onboardingRoutes from './routes.onboarding.js';
 import portalRoutes from './routes.portal.js';
+import dashboardRoutes from './routes.dashboard.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -63,6 +64,8 @@ app.use('/api/expenses', expenseRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/portal', portalRoutes);
+// Team Dashboard desktop app (Microsoft 365 sign-in, its own access list).
+app.use('/api/dashboard', dashboardRoutes);
 
 // Public app settings endpoint (frontend AuthContext probes this).
 // Auth here is "required" so the app gates behind login.
