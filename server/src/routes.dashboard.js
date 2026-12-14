@@ -24,6 +24,7 @@ import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import db from './db.js';
 import * as qbo from './qbo.js';
+import { updateFeed, updateDownload } from './dashboard-updates.js';
 
 const router = express.Router();
 
@@ -271,6 +272,15 @@ export function suggestJob(p, jobs) {
   const hit = jobs.find((j) => names.includes(k(j.name))) || jobs.find((j) => k(j.name).length >= 4 && names.some((n) => n.includes(k(j.name))));
   return hit ? String(hit.id) : null;
 }
+
+// Desktop app updates: only for people on the access list.
+const onList = (req, res) => {
+  if (req.access.role) return false;
+  res.status(403).json({ error: "You haven't been given access to the dashboard." });
+  return true;
+};
+router.get('/updates/download/:assetId', (req, res) => { if (!onList(req, res)) updateDownload(req, res); });
+router.get('/updates/:target/:arch/:current', (req, res) => { if (!onList(req, res)) updateFeed(req, res); });
 
 // The Financials numbers this person may see.
 router.get('/financials', (req, res) => {
