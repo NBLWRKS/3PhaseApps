@@ -127,6 +127,8 @@ async function tokenRequest(form) {
   });
   const body = await r.json().catch(() => ({}));
   if (!r.ok || !body.access_token) {
+    const tid = r.headers.get('intuit_tid');
+    console.warn(`[qbo] token request failed (${r.status}) intuit_tid=${tid || 'none'}`);
     const e = new Error(body.error_description || body.error || `Intuit answered ${r.status}`);
     e.code = body.error;
     throw e;
@@ -202,9 +204,12 @@ async function apiGet(path, params = {}, retried = false) {
     return apiGet(path, params, true);
   }
   const body = await r.json().catch(() => ({}));
+  const tid = r.headers.get('intuit_tid');
   if (!r.ok) {
     const f = body.Fault && body.Fault.Error && body.Fault.Error[0];
-    throw new Error(`QuickBooks ${path.split('?')[0]}: ${f ? f.Detail || f.Message : r.status}`);
+    // intuit_tid identifies the request for Intuit support; keep it with the error.
+    console.warn(`[qbo] ${path.split('?')[0]} failed (${r.status}) intuit_tid=${tid || 'none'}`);
+    throw new Error(`QuickBooks ${path.split('?')[0]}: ${f ? f.Detail || f.Message : r.status}${tid ? ` (intuit_tid ${tid})` : ''}`);
   }
   return body;
 }
