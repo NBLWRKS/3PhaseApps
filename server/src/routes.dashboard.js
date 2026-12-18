@@ -25,6 +25,7 @@ import jwt from 'jsonwebtoken';
 import db from './db.js';
 import * as qbo from './qbo.js';
 import * as rentals from './rentals.js';
+import * as hours from './hours.js';
 import { updateFeed, updateDownload } from './dashboard-updates.js';
 
 const router = express.Router();
@@ -323,7 +324,9 @@ router.put('/qbo/links', (req, res) => {
 export function suggestJob(p, jobs) {
   const k = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const names = [k(p.displayName), k(p.name), k(String(p.name).split(':').pop())].filter(Boolean);
-  const hit = jobs.find((j) => names.includes(k(j.name))) || jobs.find((j) => k(j.name).length >= 4 && names.some((n) => n.includes(k(j.name))));
+  // Also "HOU3 - Electrical" -> job tag HOU3.
+  const hit = jobs.find((j) => names.includes(k(j.name))) || jobs.find((j) => k(j.name).length >= 4 && names.some((n) => n.includes(k(j.name))))
+    || jobs.find((j) => k(j.id).length >= 3 && names.some((n) => n === k(j.id) || n.startsWith(k(j.id) + ' ')));
   return hit ? String(hit.id) : null;
 }
 
@@ -426,6 +429,32 @@ router.get('/financials', (req, res) => {
   if (!snap) return res.json({ source: 'none', reason: qbo.status().connected ? 'first-sync' : 'not-connected' });
   const jobNames = new Map(listJobTags().map((j) => [j.code, j.name]));
   res.json(qbo.financialsFor(snap, qbo.links(), a.jobs, jobNames));
+});
+
+// ---------- Man hours from QuickBooks timesheets (Man hours tab) ----------
+
+// Where each line's trade comes from, and the trade for each value. Owner and Admins only.
+router.get('/hours/settings', (req, res) => {
+  if (managersOnly(req, res)) return;
+  res.json(hours.settingsView(qbo.snapshot()));
+});
+
+router.put('/hours/settings', (req, res) => {
+  if (managersOnly(req, res)) return;
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  hours.saveSettings({ source: b.source, trades: b.trades && typeof b.trades === 'object' ? b.trades : {} }, req.msUser.email);
+  res.json(hours.settingsView(qbo.snapshot()));
+});
+
+// Hours per week, project, trade and person, for the jobs this person may see.
+router.get('/hours', (req, res) => {
+  const a = req.access;
+  if (!a.tabs.includes('hours')) return res.status(403).json({ error: "You don't have access to man hours." });
+  if (!qbo.qboConfigured()) return res.json({ source: 'none', reason: 'not-set-up' });
+  const snap = qbo.snapshot();
+  if (!snap || snap.time === undefined) return res.json({ source: 'none', reason: qbo.status().connected ? 'first-sync' : 'not-connected' });
+  const jobNames = new Map(listJobTags().map((j) => [j.code, j.name]));
+  res.json(hours.hoursFor(snap, qbo.links(), a.jobs, jobNames));
 });
 
 export default router;

@@ -3,8 +3,9 @@
 // The server connects to the company's QuickBooks Online once (a QuickBooks
 // admin approves it in the browser), keeps the refresh token encrypted in the
 // database, and copies the numbers the dashboard needs into a snapshot every
-// hour. The dashboard only ever reads that snapshot, so people using the app
-// never talk to QuickBooks and never see a QuickBooks credential.
+// hour, timesheet hours for the Man hours tab included (see hours.js). The
+// dashboard only ever reads that snapshot, so people using the app never talk
+// to QuickBooks and never see a QuickBooks credential.
 //
 // This code only reads from QuickBooks. (Intuit has no read-only permission
 // for accounting data, so the connection itself is the standard accounting
@@ -277,11 +278,12 @@ export async function buildSnapshot(today = new Date()) {
   const realm = conn().realm_id;
   const info = await apiGet(`companyinfo/${realm}`);
   const companyName = (info.CompanyInfo && info.CompanyInfo.CompanyName) || '';
-  let basis = 'Accrual';
+  let basis = 'Accrual', weekStart = 'Monday';
   try {
     const pref = await apiGet('preferences');
     basis = (pref.Preferences && pref.Preferences.ReportPrefs && pref.Preferences.ReportPrefs.ReportBasis) || 'Accrual';
-  } catch { /* fall back to accrual */ }
+    weekStart = (pref.Preferences && pref.Preferences.TimeTrackingPrefs && pref.Preferences.TimeTrackingPrefs.WorkWeekStartDate) || 'Monday';
+  } catch { /* fall back to accrual, weeks from Monday */ }
 
   const customers = await queryAll('Customer');
   const projects = customers.map((c) => ({
@@ -321,8 +323,42 @@ export async function buildSnapshot(today = new Date()) {
   const banks = await queryAll('Account', "AccountType = 'Bank'");
   const cash = banks.filter((a) => a.Active !== false).reduce((s, a) => s + num(a.CurrentBalance), 0);
 
+  // Timesheet hours (Man hours tab). A failure here leaves the financial
+  // numbers alone; the Man hours tab shows the error instead.
+  let time = [], timeError = null;
+  try {
+    time = (await queryAll('TimeActivity', `TxnDate >= '${cfg.historyStart}'`)).map(timeRow).filter((t) => t.hours > 0);
+  } catch (e) {
+    timeError = String(e.message || e).slice(0, 300);
+  }
+
   const fromStart = (x) => !x.date || x.date >= cfg.historyStart;
-  return { companyName, basis, year, since: cfg.historyStart, asOf: ymd(today), projects, months, life, invoices: invoices.filter(fromStart), bills: bills.filter(fromStart), cash: round(cash) };
+  return { companyName, basis, year, since: cfg.historyStart, asOf: ymd(today), projects, months, life, invoices: invoices.filter(fromStart), bills: bills.filter(fromStart), cash: round(cash), weekStart, time, timeError };
+}
+
+// One QuickBooks timesheet entry (TimeActivity), cut down to what the Man
+// hours tab needs. Pay and billing rates are left out on purpose.
+const ref = (r) => (r && r.value !== undefined && r.value !== null && r.value !== '' ? { id: String(r.value), name: r.name || '' } : null);
+export function timeRow(t) {
+  let hours = num(t.Hours) + num(t.Minutes) / 60;
+  if (!hours && t.StartTime && t.EndTime) {
+    const ms = new Date(t.EndTime) - new Date(t.StartTime);
+    if (Number.isFinite(ms) && ms > 0) hours = ms / 36e5 - num(t.BreakHours) - num(t.BreakMinutes) / 60;
+  }
+  const emp = ref(t.EmployeeRef), ven = ref(t.VendorRef);
+  const isVendor = t.NameOf === 'Vendor' ? !!ven : !emp && !!ven;
+  const who = isVendor ? ven : emp;
+  const project = ref(t.ProjectRef) || ref(t.CustomerRef);
+  return {
+    date: t.TxnDate || null,
+    person: who ? { id: (isVendor ? 'V' : 'E') + who.id, name: who.name || `${isVendor ? 'Vendor' : 'Employee'} ${who.id}` } : null,
+    customerId: project ? project.id : null,
+    item: ref(t.ItemRef),
+    class: ref(t.ClassRef),
+    payrollItem: ref(t.PayrollItemRef),
+    department: ref(t.DepartmentRef),
+    hours: Math.max(0, Math.round(hours * 100) / 100),
+  };
 }
 
 // ---------- sync loop ----------
