@@ -472,6 +472,8 @@ export function financialsFor(snap, linkMap, jobs, jobNames = new Map()) {
     cost: sum('cost'),
     cash: all ? snap.cash : null,
     ar: aging,
+    // Open invoices one by one, so the app can break receivables down per project.
+    invoices: inv.map((i) => ({ doc: i.doc, qboId: i.customerId, date: i.date, due: i.due, amt: round(i.balance) })),
     ap,
     jobs: jobsOut,
   };
