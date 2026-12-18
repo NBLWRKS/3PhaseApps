@@ -2,7 +2,7 @@
 //
 // The rental company's weekly "On Rent Report" spreadsheet is dropped into a
 // SharePoint folder (by default Amazon HOU3 > General > ALL PROJECT EQUIPMENT
-// RENTALS) every Wednesday. The server checks that folder every few minutes
+// RENTALS) every Wednesday. The server checks that folder once a week (Mondays 5:00 AM Eastern)
 // with Microsoft Graph, reads any spreadsheet that is new or changed, and
 // keeps a copy of every report's rows. The dashboard's Rentals tab reads only
 // those copies: the latest report is what's on rent now, and comparing it to
@@ -20,10 +20,10 @@
 //                          (default 3phaseconveyor1.sharepoint.com:/sites/AmazonHOU3)
 //   RENTALS_FOLDER         Folder inside the site's Documents library
 //                          (default General/ALL PROJECT EQUIPMENT RENTALS)
-//   RENTALS_SYNC_MINUTES   How often to look for a new file (default 10, at least 5)
 
 import { readSheet } from 'read-excel-file/node';
 import db from './db.js';
+import { weekly, SCHEDULE_TEXT } from './schedule.js';
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS rental_reports (
@@ -57,7 +57,6 @@ export function rentalsConfig() {
     secret: (process.env.RENTALS_CLIENT_SECRET || '').trim(),
     site: (process.env.RENTALS_SITE || '3phaseconveyor1.sharepoint.com:/sites/AmazonHOU3').trim(),
     folder: (process.env.RENTALS_FOLDER || 'General/ALL PROJECT EQUIPMENT RENTALS').trim().replace(/^\/+|\/+$/g, ''),
-    syncMinutes: Math.max(5, Number(process.env.RENTALS_SYNC_MINUTES || 10) || 10),
   };
 }
 
@@ -229,14 +228,12 @@ async function runSync() {
   }
 }
 
-let loop = null;
+let nextSync = null;
 export function startSyncLoop() {
-  if (loop || !rentalsConfigured()) return;
-  const every = rentalsConfig().syncMinutes * 60 * 1000;
-  loop = setInterval(() => syncNow(), every);
-  if (loop.unref) loop.unref();
-  setTimeout(() => syncNow(), 20 * 1000).unref?.();
-  console.log(`[rentals] checking SharePoint every ${rentalsConfig().syncMinutes} min`);
+  if (nextSync || !rentalsConfigured()) return;
+  nextSync = weekly('rentals', () => syncNow());
+  // No report read yet: don't wait for Monday.
+  if (!db.prepare('SELECT COUNT(*) AS n FROM rental_reports').get().n) setTimeout(() => syncNow(), 20 * 1000).unref?.();
 }
 
 export function status() {
@@ -245,7 +242,7 @@ export function status() {
   const latest = db.prepare('SELECT name, report_date FROM rental_reports ORDER BY report_date DESC, modified_at DESC LIMIT 1').get();
   return {
     configured: rentalsConfigured(),
-    site: c.site, folder: c.folder, syncMinutes: c.syncMinutes,
+    site: c.site, folder: c.folder, schedule: SCHEDULE_TEXT, nextSyncAt: nextSync ? nextSync().toISOString() : null,
     syncing: !!running,
     lastSyncAt: s.last_sync_at || null, lastSyncError: s.last_sync_error || null, lastChangeAt: s.last_change_at || null,
     reports: db.prepare('SELECT COUNT(*) AS n FROM rental_reports').get().n,
