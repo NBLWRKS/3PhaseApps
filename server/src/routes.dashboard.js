@@ -25,6 +25,7 @@ import jwt from 'jsonwebtoken';
 import db from './db.js';
 import * as qbo from './qbo.js';
 import * as rentals from './rentals.js';
+import * as co from './change-orders.js';
 import { updateFeed, updateDownload } from './dashboard-updates.js';
 
 const router = express.Router();
@@ -408,6 +409,78 @@ router.get('/rentals', (req, res) => {
   const v = rentals.rentalsView(a.jobs, jobNames);
   if (!v) return res.json({ source: 'none', reason: 'first-sync', error: rentals.status().lastSyncError });
   res.json(v);
+});
+
+// ---------- Change orders (Change orders tab) ----------
+
+const coTab = (req, res) => {
+  if (req.access.tabs.includes('change-orders')) return false;
+  res.status(403).json({ error: "You don't have access to change orders." });
+  return true;
+};
+const jobOk = (a, code) => !a.jobs.length || a.jobs.map(String).includes(String(code));
+
+router.get('/change-orders', (req, res) => {
+  if (coTab(req, res)) return;
+  const a = req.access;
+  res.json({ orders: co.list(a.jobs, a.showMoney), statuses: co.STATUSES, canManage: !!a.canManageUsers });
+});
+
+// Rates, equipment and each job's project number, customer and site.
+router.get('/change-orders/settings', (req, res) => {
+  if (coTab(req, res)) return;
+  res.json(co.settings());
+});
+
+router.put('/change-orders/settings', (req, res) => {
+  if (!req.access.canManageUsers) return res.status(403).json({ error: 'Only the owner or an admin can change change order rates.' });
+  const { settings } = co.cleanSettings(req.body || {});
+  co.saveSettings(settings, req.msUser.email);
+  res.json(co.settings());
+});
+
+// Prices the form. With preview, only answers the priced order. Otherwise
+// numbers it, logs it and sends back the PDF (base64).
+router.post('/change-orders', async (req, res) => {
+  if (coTab(req, res)) return;
+  const a = req.access;
+  const b = req.body || {};
+  const jobNames = new Map(listJobTags().map((j) => [j.code, j.name]));
+  const { order, error } = co.priceOrder(b, co.settings(), jobNames);
+  if (error) return res.status(400).json({ error });
+  if (!jobOk(a, order.job)) return res.status(403).json({ error: "You don't have access to that job." });
+  if (b.preview) return res.json({ order });
+  const id = co.create(order, req.msUser);
+  const saved = co.get(id);
+  try {
+    const pdf = await co.renderPdf(saved.order);
+    res.json({ id, number: saved.order.number, fileName: co.fileName(saved.order), pdf: pdf.toString('base64') });
+  } catch (err) {
+    res.status(500).json({ error: `Change order ${saved.order.number} was saved, but the PDF failed: ${err.message}` });
+  }
+});
+
+router.get('/change-orders/:id/pdf', async (req, res) => {
+  if (coTab(req, res)) return;
+  const saved = co.get(req.params.id);
+  if (!saved || !jobOk(req.access, saved.row.job_code)) return res.status(404).json({ error: 'No such change order.' });
+  const pdf = await co.renderPdf(saved.order);
+  res.json({ id: saved.row.id, number: saved.order.number, fileName: co.fileName(saved.order), pdf: pdf.toString('base64') });
+});
+
+router.put('/change-orders/:id/status', (req, res) => {
+  if (coTab(req, res)) return;
+  const saved = co.get(req.params.id);
+  if (!saved || !jobOk(req.access, saved.row.job_code)) return res.status(404).json({ error: 'No such change order.' });
+  if (!req.access.canManageUsers && saved.row.created_by !== req.msUser.email) return res.status(403).json({ error: 'Only the person who wrote it, or an admin, can change its status.' });
+  if (!co.setStatus(saved.row.id, String((req.body || {}).status || ''), req.msUser.email)) return res.status(400).json({ error: 'Pick Draft, Submitted, Approved or Rejected.' });
+  res.json({ ok: true });
+});
+
+router.delete('/change-orders/:id', (req, res) => {
+  if (!req.access.canManageUsers) return res.status(403).json({ error: 'Only the owner or an admin can delete a change order.' });
+  if (!co.remove(req.params.id)) return res.status(404).json({ error: 'No such change order.' });
+  res.json({ ok: true });
 });
 
 // Desktop app updates: only for people on the access list.
