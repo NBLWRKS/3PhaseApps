@@ -151,6 +151,9 @@ async function graph(pathOrUrl, { raw = false } = {}) {
   if (!r.ok) {
     const b = await r.json().catch(() => ({}));
     const msg = (b.error && b.error.message) || r.statusText;
+    // A token from before a permission change keeps the old (missing) permissions; get a fresh one next time.
+    if (r.status === 401 || r.status === 403) token = { value: null, exp: 0 };
+    if (r.status === 401) throw new Error(`SharePoint didn't accept the app's sign-in (401): ${msg}. In the app registration, Sites.Read.All (or Sites.Selected) must be an Application permission, not Delegated, with admin consent granted. After fixing it, press Check now again.`);
     if (r.status === 403) throw new Error(`SharePoint said no (403): ${msg}. The app needs the Sites.Read.All or Sites.Selected application permission with admin consent.`);
     if (r.status === 404) throw new Error(`Not found in SharePoint (404): ${msg}. Check RENTALS_SITE and RENTALS_FOLDER.`);
     throw new Error(`SharePoint request failed (${r.status}): ${msg}`);
