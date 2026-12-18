@@ -19,6 +19,7 @@ import portalRoutes from './routes.portal.js';
 import dashboardRoutes from './routes.dashboard.js';
 import qboPublicRoutes from './routes.qbo-public.js';
 import { startSyncLoop as startQboSync } from './qbo.js';
+import { startSyncLoop as startRentalsSync } from './rentals.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -114,6 +115,7 @@ app.listen(PORT, () => {
   }
   startKeepAlive();
   startQboSync();
+  startRentalsSync();
 });
 
 // --- Keep-alive (free-tier anti-spindown) ---------------------------------
