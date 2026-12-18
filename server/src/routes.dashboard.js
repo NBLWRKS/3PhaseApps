@@ -24,6 +24,7 @@ import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import db from './db.js';
 import * as qbo from './qbo.js';
+import * as rentals from './rentals.js';
 import { updateFeed, updateDownload } from './dashboard-updates.js';
 
 const router = express.Router();
@@ -258,6 +259,7 @@ router.delete('/jobs/:code', (req, res) => {
       if (m.jobs.includes(code)) db.prepare('UPDATE dashboard_members SET jobs = ? WHERE email = ?').run(JSON.stringify(m.jobs.filter((j) => j !== code)), r.email);
     }
     qbo.unlinkJob(code);
+    rentals.unlinkJob(code);
   })();
   res.json(listJobTags());
 });
@@ -324,6 +326,87 @@ export function suggestJob(p, jobs) {
   const hit = jobs.find((j) => names.includes(k(j.name))) || jobs.find((j) => k(j.name).length >= 4 && names.some((n) => n.includes(k(j.name))));
   return hit ? String(hit.id) : null;
 }
+
+// ---------- Equipment rentals from SharePoint (Rentals tab) ----------
+
+const rentalManagers = (req, res) => {
+  if (req.access.canManageUsers) return false;
+  res.status(403).json({ error: 'Only the owner or an admin can manage the SharePoint rentals sync.' });
+  return true;
+};
+
+router.get('/rentals/status', (req, res) => {
+  if (rentalManagers(req, res)) return;
+  res.json(rentals.status());
+});
+
+router.post('/rentals/sync', async (req, res) => {
+  if (rentalManagers(req, res)) return;
+  if (!rentals.rentalsConfigured()) return res.status(503).json({ error: 'The SharePoint rentals sync is not set up on the server yet (RENTALS_CLIENT_SECRET).' });
+  await rentals.syncNow();
+  res.json(rentals.status());
+});
+
+// Job site addresses on the latest report, with the dashboard job each belongs to.
+router.get('/rentals/sites', (req, res) => {
+  if (rentalManagers(req, res)) return;
+  const jobs = listJobTags().map((j) => ({ id: j.code, name: j.name, city: j.city }));
+  res.json({ sites: rentals.sitesList(jobs), jobs });
+});
+
+router.put('/rentals/sites', (req, res) => {
+  if (rentalManagers(req, res)) return;
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const known = new Set(listJobTags().map((j) => j.code));
+  const clean = {};
+  for (const [k, v] of Object.entries(b).slice(0, 500)) clean[String(k).slice(0, 300)] = v && known.has(String(v)) ? String(v) : null;
+  rentals.saveSiteLinks(clean, req.msUser.email);
+  res.json({ ok: true });
+});
+
+// Where repair and pickup requests go (Owner and Admins).
+router.get('/rentals/request-settings', (req, res) => {
+  if (rentalManagers(req, res)) return;
+  res.json(rentals.requestSettings());
+});
+
+router.put('/rentals/request-settings', (req, res) => {
+  if (rentalManagers(req, res)) return;
+  const { settings, error } = rentals.cleanRequestSettings(req.body || {});
+  if (error) return res.status(400).json({ error });
+  rentals.saveRequestSettings(settings);
+  res.json(rentals.requestSettings());
+});
+
+// A repair or pickup request. The server writes the email; the desktop app
+// sends it from the person's own mailbox and then reports back.
+// Body: { kind: 'pickup'|'repair', ics: [...], note, readyDate, preview: true|false }
+router.post('/rentals/requests', (req, res) => {
+  const a = req.access;
+  if (!a.tabs.includes('rentals')) return res.status(403).json({ error: "You don't have access to rentals." });
+  const jobNames = new Map(listJobTags().map((j) => [j.code, j.name]));
+  const c = rentals.composeRequest(rentals.rentalsView(a.jobs, jobNames), req.body || {}, req.msUser, rentals.requestSettings());
+  if (c.error) return res.status(400).json({ error: c.error });
+  if (req.body && req.body.preview) return res.json({ email: c.email });
+  res.json({ id: rentals.logRequest(c, req.msUser), email: c.email });
+});
+
+router.post('/rentals/requests/:id/result', (req, res) => {
+  const b = req.body || {};
+  if (!rentals.markRequest(Number(req.params.id), req.msUser.email, !!b.ok, b.error)) return res.status(404).json({ error: 'No such request waiting to be sent.' });
+  res.json({ ok: true });
+});
+
+// What's on rent, for the jobs this person may see.
+router.get('/rentals', (req, res) => {
+  const a = req.access;
+  if (!a.tabs.includes('rentals')) return res.status(403).json({ error: "You don't have access to rentals." });
+  if (!rentals.rentalsConfigured()) return res.json({ source: 'none', reason: 'not-set-up' });
+  const jobNames = new Map(listJobTags().map((j) => [j.code, j.name]));
+  const v = rentals.rentalsView(a.jobs, jobNames);
+  if (!v) return res.json({ source: 'none', reason: 'first-sync', error: rentals.status().lastSyncError });
+  res.json(v);
+});
 
 // Desktop app updates: only for people on the access list.
 const onList = (req, res) => {
