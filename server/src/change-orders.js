@@ -79,8 +79,8 @@ export const DEFAULT_SETTINGS = {
   salesTaxPercent: 8.25,
   company: {
     name: '3 Phase Conveyor LLC.',
-    address1: '1420 Century Dr.',
-    address2: 'Carrollton Tx, 75006',
+    address1: '123 E WM J Bryan Parkway',
+    address2: 'Bryan TX 77803',
     contactName: 'Vino Silva',
     contactTitle: 'VP',
     contactPhone: '817.583.2421',
@@ -274,6 +274,7 @@ export function priceOrder(b, s, jobs = new Map()) {
   order.includes = lines(f.includes).length ? lines(f.includes) : defaultIncludes(order, s);
   order.excludes = lines(f.excludes).length ? lines(f.excludes) : defaultExcludes(order);
   order.terms = s.terms;
+  order.letterTitle = letterTitle(order);
   order.company = s.company;
   return { order };
 }
