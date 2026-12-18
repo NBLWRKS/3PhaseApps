@@ -387,6 +387,11 @@ export function links() {
   return m;
 }
 
+// A job tag was removed: drop the QuickBooks matches that pointed to it.
+export function unlinkJob(jobId) {
+  db.prepare('DELETE FROM qbo_links WHERE job_id = ?').run(String(jobId));
+}
+
 export function saveLinks(map, by) {
   const now = new Date().toISOString();
   const del = db.prepare('DELETE FROM qbo_links WHERE qbo_id = ?');

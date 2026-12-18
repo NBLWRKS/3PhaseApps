@@ -37,12 +37,35 @@ db.exec(`
     role TEXT NOT NULL DEFAULT 'User',-- 'Admin' | 'User'
     tabs TEXT NOT NULL DEFAULT '[]',  -- JSON array of tab ids
     show_money INTEGER NOT NULL DEFAULT 0,
-    jobs TEXT NOT NULL DEFAULT '[]',  -- JSON array of expense project ids; [] = all jobs
+    jobs TEXT NOT NULL DEFAULT '[]',  -- JSON array of dashboard job tags; [] = all jobs
     updated_by TEXT,
     created_date TEXT NOT NULL,
     updated_date TEXT NOT NULL
   );
+  -- Job tags shown in the app's Jobs menu. The Owner and Admins add and remove them.
+  CREATE TABLE IF NOT EXISTS dashboard_jobs (
+    code TEXT PRIMARY KEY,            -- short tag, e.g. HOU3 (upper case)
+    name TEXT NOT NULL DEFAULT '',
+    city TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'On track',
+    created_by TEXT,
+    created_date TEXT NOT NULL,
+    updated_date TEXT NOT NULL
+  );
 `);
+
+export const JOB_STATUSES = ['On track', 'At risk', 'Closing out'];
+const listJobTags = () => db.prepare('SELECT code, name, city, status FROM dashboard_jobs ORDER BY code').all()
+  .map((r) => ({ id: r.code, code: r.code, name: r.name, city: r.city, status: r.status }));
+
+// Exported for tests. Returns { job } or { error }.
+export function cleanJob(b) {
+  const code = String((b && b.code) || '').trim().toUpperCase();
+  if (!/^[A-Z0-9][A-Z0-9-]{1,11}$/.test(code)) return { error: 'A job tag is 2 to 12 letters, numbers or dashes, like HOU3.' };
+  const name = String(b.name || '').trim().slice(0, 120);
+  if (!name) return { error: 'Give the job a name.' };
+  return { job: { code, name, city: String(b.city || '').trim().slice(0, 80), status: JOB_STATUSES.includes(b.status) ? b.status : 'On track' } };
+}
 
 const cfg = () => ({
   tenant: (process.env.DASHBOARD_TENANT_ID || '').trim(),
@@ -202,12 +225,41 @@ router.delete('/members/:email', (req, res) => {
   res.json({ ok: true });
 });
 
-// Jobs that can be picked when choosing what a User sees: the active
-// Expense Tracking projects.
+// Job tags. Everyone on the list sees the jobs they were given (all of them
+// when their list is empty); the Owner and Admins add, edit and remove tags.
 router.get('/jobs', (req, res) => {
-  if (!req.access.canManageUsers) return res.status(403).json({ error: 'Only the owner or an admin can change who sees what.' });
-  const rows = db.prepare('SELECT id, name FROM expense_projects WHERE archived = 0 ORDER BY sort_order, name').all();
-  res.json(rows);
+  const a = req.access;
+  if (!a.role) return res.status(403).json({ error: "You haven't been given access to the dashboard." });
+  const all = listJobTags();
+  res.json(a.jobs && a.jobs.length ? all.filter((j) => a.jobs.includes(j.code)) : all);
+});
+
+router.put('/jobs/:code', (req, res) => {
+  if (!req.access.canManageUsers) return res.status(403).json({ error: 'Only the owner or an admin can add or remove jobs.' });
+  const { job, error } = cleanJob({ ...(req.body || {}), code: req.params.code });
+  if (error) return res.status(400).json({ error });
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO dashboard_jobs (code, name, city, status, created_by, created_date, updated_date)
+    VALUES (@code, @name, @city, @status, @by, @now, @now)
+    ON CONFLICT(code) DO UPDATE SET name=@name, city=@city, status=@status, updated_date=@now
+  `).run({ ...job, by: req.msUser.email, now });
+  res.json(listJobTags());
+});
+
+router.delete('/jobs/:code', (req, res) => {
+  if (!req.access.canManageUsers) return res.status(403).json({ error: 'Only the owner or an admin can add or remove jobs.' });
+  const code = String(req.params.code || '').trim().toUpperCase();
+  db.transaction(() => {
+    db.prepare('DELETE FROM dashboard_jobs WHERE code = ?').run(code);
+    // Take the tag off people's job lists and off QuickBooks matches.
+    for (const r of db.prepare('SELECT email, jobs FROM dashboard_members').all()) {
+      const m = rowToMember({ ...r, role: 'User', tabs: '[]' });
+      if (m.jobs.includes(code)) db.prepare('UPDATE dashboard_members SET jobs = ? WHERE email = ?').run(JSON.stringify(m.jobs.filter((j) => j !== code)), r.email);
+    }
+    qbo.unlinkJob(code);
+  })();
+  res.json(listJobTags());
 });
 
 // ---------- QuickBooks (Financials tab) ----------
@@ -250,7 +302,7 @@ router.get('/qbo/projects', (req, res) => {
   if (managersOnly(req, res)) return;
   const snap = qbo.snapshot();
   const links = qbo.links();
-  const jobs = db.prepare('SELECT id, name FROM expense_projects WHERE archived = 0 ORDER BY sort_order, name').all();
+  const jobs = listJobTags().map((j) => ({ id: j.code, name: j.name }));
   const projects = (snap ? snap.projects : []).map((p) => ({ ...p, job: links.get(p.id) || null, suggested: links.has(p.id) ? null : suggestJob(p, jobs) }));
   res.json({ projects, jobs });
 });
@@ -258,7 +310,7 @@ router.get('/qbo/projects', (req, res) => {
 router.put('/qbo/links', (req, res) => {
   if (managersOnly(req, res)) return;
   const b = req.body && typeof req.body === 'object' ? req.body : {};
-  const known = new Set(db.prepare('SELECT id FROM expense_projects').all().map((r) => String(r.id)));
+  const known = new Set(listJobTags().map((j) => j.code));
   const clean = {};
   for (const [k, v] of Object.entries(b)) clean[k] = v && known.has(String(v)) ? String(v) : null;
   qbo.saveLinks(clean, req.msUser.email);
@@ -289,7 +341,7 @@ router.get('/financials', (req, res) => {
   if (!qbo.qboConfigured()) return res.json({ source: 'none', reason: 'not-set-up' });
   const snap = qbo.snapshot();
   if (!snap) return res.json({ source: 'none', reason: qbo.status().connected ? 'first-sync' : 'not-connected' });
-  const jobNames = new Map(db.prepare('SELECT id, name FROM expense_projects').all().map((r) => [String(r.id), r.name]));
+  const jobNames = new Map(listJobTags().map((j) => [j.code, j.name]));
   res.json(qbo.financialsFor(snap, qbo.links(), a.jobs, jobNames));
 });
 
