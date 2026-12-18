@@ -2,10 +2,10 @@
 //
 // The server connects to the company's QuickBooks Online once (a QuickBooks
 // admin approves it in the browser), keeps the refresh token encrypted in the
-// database, and copies the numbers the dashboard needs into a snapshot every
-// hour, timesheet hours for the Man hours tab included (see hours.js). The
-// dashboard only ever reads that snapshot, so people using the app never talk
-// to QuickBooks and never see a QuickBooks credential.
+// database, and copies the numbers the dashboard needs into a snapshot once a
+// week (Mondays 5:00 AM Eastern, see schedule.js; "Sync now" in the app runs
+// one any time). The dashboard only ever reads that snapshot, so people using
+// the app never talk to QuickBooks and never see a QuickBooks credential.
 //
 // This code only reads from QuickBooks. (Intuit has no read-only permission
 // for accounting data, so the connection itself is the standard accounting
@@ -19,12 +19,12 @@
 //                      the redirect URI saved in the Intuit app exactly
 //   QBO_TOKEN_KEY      Secret used to encrypt the stored refresh token. If not
 //                      set, one is derived from JWT_SECRET.
-//   QBO_SYNC_MINUTES   How often to copy fresh numbers (default 60)
 //   QBO_HISTORY_START  First date counted and shown (default 2026-01-01). Invoices and
 //                      bills dated before it are left out too.
 
 import crypto from 'crypto';
 import db from './db.js';
+import { weekly, SCHEDULE_TEXT } from './schedule.js';
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS qbo_connection (
@@ -64,7 +64,6 @@ export function qboConfig() {
     tokenUrl: process.env.QBO_TOKEN_URL || 'https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer',
     revokeUrl: process.env.QBO_REVOKE_URL || 'https://developer.api.intuit.com/v2/oauth2/tokens/revoke',
     apiBase: process.env.QBO_API_BASE || (env === 'production' ? 'https://quickbooks.api.intuit.com' : 'https://sandbox-quickbooks.api.intuit.com'),
-    syncMinutes: Math.max(15, Number(process.env.QBO_SYNC_MINUTES || 60) || 60),
     historyStart: /^\d{4}-\d{2}-\d{2}$/.test(process.env.QBO_HISTORY_START || '') ? process.env.QBO_HISTORY_START : '2026-01-01',
   };
 }
@@ -278,12 +277,11 @@ export async function buildSnapshot(today = new Date()) {
   const realm = conn().realm_id;
   const info = await apiGet(`companyinfo/${realm}`);
   const companyName = (info.CompanyInfo && info.CompanyInfo.CompanyName) || '';
-  let basis = 'Accrual', weekStart = 'Monday';
+  let basis = 'Accrual';
   try {
     const pref = await apiGet('preferences');
     basis = (pref.Preferences && pref.Preferences.ReportPrefs && pref.Preferences.ReportPrefs.ReportBasis) || 'Accrual';
-    weekStart = (pref.Preferences && pref.Preferences.TimeTrackingPrefs && pref.Preferences.TimeTrackingPrefs.WorkWeekStartDate) || 'Monday';
-  } catch { /* fall back to accrual, weeks from Monday */ }
+  } catch { /* fall back to accrual */ }
 
   const customers = await queryAll('Customer');
   const projects = customers.map((c) => ({
@@ -323,42 +321,8 @@ export async function buildSnapshot(today = new Date()) {
   const banks = await queryAll('Account', "AccountType = 'Bank'");
   const cash = banks.filter((a) => a.Active !== false).reduce((s, a) => s + num(a.CurrentBalance), 0);
 
-  // Timesheet hours (Man hours tab). A failure here leaves the financial
-  // numbers alone; the Man hours tab shows the error instead.
-  let time = [], timeError = null;
-  try {
-    time = (await queryAll('TimeActivity', `TxnDate >= '${cfg.historyStart}'`)).map(timeRow).filter((t) => t.hours > 0);
-  } catch (e) {
-    timeError = String(e.message || e).slice(0, 300);
-  }
-
   const fromStart = (x) => !x.date || x.date >= cfg.historyStart;
-  return { companyName, basis, year, since: cfg.historyStart, asOf: ymd(today), projects, months, life, invoices: invoices.filter(fromStart), bills: bills.filter(fromStart), cash: round(cash), weekStart, time, timeError };
-}
-
-// One QuickBooks timesheet entry (TimeActivity), cut down to what the Man
-// hours tab needs. Pay and billing rates are left out on purpose.
-const ref = (r) => (r && r.value !== undefined && r.value !== null && r.value !== '' ? { id: String(r.value), name: r.name || '' } : null);
-export function timeRow(t) {
-  let hours = num(t.Hours) + num(t.Minutes) / 60;
-  if (!hours && t.StartTime && t.EndTime) {
-    const ms = new Date(t.EndTime) - new Date(t.StartTime);
-    if (Number.isFinite(ms) && ms > 0) hours = ms / 36e5 - num(t.BreakHours) - num(t.BreakMinutes) / 60;
-  }
-  const emp = ref(t.EmployeeRef), ven = ref(t.VendorRef);
-  const isVendor = t.NameOf === 'Vendor' ? !!ven : !emp && !!ven;
-  const who = isVendor ? ven : emp;
-  const project = ref(t.ProjectRef) || ref(t.CustomerRef);
-  return {
-    date: t.TxnDate || null,
-    person: who ? { id: (isVendor ? 'V' : 'E') + who.id, name: who.name || `${isVendor ? 'Vendor' : 'Employee'} ${who.id}` } : null,
-    customerId: project ? project.id : null,
-    item: ref(t.ItemRef),
-    class: ref(t.ClassRef),
-    payrollItem: ref(t.PayrollItemRef),
-    department: ref(t.DepartmentRef),
-    hours: Math.max(0, Math.round(hours * 100) / 100),
-  };
+  return { companyName, basis, year, since: cfg.historyStart, asOf: ymd(today), projects, months, life, invoices: invoices.filter(fromStart), bills: bills.filter(fromStart), cash: round(cash) };
 }
 
 // ---------- sync loop ----------
@@ -391,14 +355,12 @@ function syncSoon(ms) {
   if (soon.unref) soon.unref();
 }
 
-let loop = null;
+let nextSync = null;
 export function startSyncLoop() {
-  if (loop || !qboConfigured()) return;
-  const every = qboConfig().syncMinutes * 60 * 1000;
-  loop = setInterval(() => syncNow(), every);
-  if (loop.unref) loop.unref();
-  syncSoon(30 * 1000);
-  console.log(`[qbo] syncing every ${qboConfig().syncMinutes} min (${qboConfig().env})`);
+  if (nextSync || !qboConfigured()) return;
+  nextSync = weekly('qbo', () => syncNow());
+  // Nothing copied yet (new connection, or a fresh database): don't wait for Monday.
+  if (conn() && !snapshot()) syncSoon(30 * 1000);
 }
 
 // ---------- what the dashboard reads ----------
@@ -416,7 +378,8 @@ export function status() {
     lastSyncAt: c ? c.last_sync_at : null,
     lastSyncError: c ? c.last_sync_error : null,
     syncing: !!running,
-    syncMinutes: cfg.syncMinutes,
+    schedule: SCHEDULE_TEXT,
+    nextSyncAt: nextSync ? nextSync().toISOString() : null,
   };
 }
 

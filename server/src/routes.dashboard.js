@@ -25,7 +25,6 @@ import jwt from 'jsonwebtoken';
 import db from './db.js';
 import * as qbo from './qbo.js';
 import * as rentals from './rentals.js';
-import * as hours from './hours.js';
 import { updateFeed, updateDownload } from './dashboard-updates.js';
 
 const router = express.Router();
@@ -429,32 +428,6 @@ router.get('/financials', (req, res) => {
   if (!snap) return res.json({ source: 'none', reason: qbo.status().connected ? 'first-sync' : 'not-connected' });
   const jobNames = new Map(listJobTags().map((j) => [j.code, j.name]));
   res.json(qbo.financialsFor(snap, qbo.links(), a.jobs, jobNames));
-});
-
-// ---------- Man hours from QuickBooks timesheets (Man hours tab) ----------
-
-// Where each line's trade comes from, and the trade for each value. Owner and Admins only.
-router.get('/hours/settings', (req, res) => {
-  if (managersOnly(req, res)) return;
-  res.json(hours.settingsView(qbo.snapshot()));
-});
-
-router.put('/hours/settings', (req, res) => {
-  if (managersOnly(req, res)) return;
-  const b = req.body && typeof req.body === 'object' ? req.body : {};
-  hours.saveSettings({ source: b.source, trades: b.trades && typeof b.trades === 'object' ? b.trades : {} }, req.msUser.email);
-  res.json(hours.settingsView(qbo.snapshot()));
-});
-
-// Hours per week, project, trade and person, for the jobs this person may see.
-router.get('/hours', (req, res) => {
-  const a = req.access;
-  if (!a.tabs.includes('hours')) return res.status(403).json({ error: "You don't have access to man hours." });
-  if (!qbo.qboConfigured()) return res.json({ source: 'none', reason: 'not-set-up' });
-  const snap = qbo.snapshot();
-  if (!snap || snap.time === undefined) return res.json({ source: 'none', reason: qbo.status().connected ? 'first-sync' : 'not-connected' });
-  const jobNames = new Map(listJobTags().map((j) => [j.code, j.name]));
-  res.json(hours.hoursFor(snap, qbo.links(), a.jobs, jobNames));
 });
 
 export default router;
