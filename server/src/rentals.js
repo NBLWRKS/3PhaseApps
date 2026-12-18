@@ -328,5 +328,119 @@ export function rentalsView(allowedJobs, jobNames) {
   const v = rentalsFor(reports(), siteLinks(), allowedJobs, jobNames);
   if (!v) return null;
   const s = syncRow();
-  return { ...v, syncedAt: s.last_sync_at || null, changedAt: s.last_change_at || null };
+  return { ...v, syncedAt: s.last_sync_at || null, changedAt: s.last_change_at || null, requests: requestsFor(v.items.map((r) => r.ic)), requestsReady: requestSettings().to.length > 0 };
+}
+
+// ---------- repair and pickup requests ----------
+//
+// People ask for a repair or a pickup from the Rentals tab. The server writes
+// the email (so it always goes to the address the Owner or an Admin set, and
+// only lists units this person may see), the desktop app sends it from the
+// person's own mailbox, and the server keeps a log so the tab can show what
+// was already asked for.
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS rental_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS rental_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,             -- 'pickup' | 'repair'
+    ics TEXT NOT NULL,              -- JSON array of IC numbers
+    note TEXT NOT NULL DEFAULT '',
+    ready_date TEXT,
+    requested_by TEXT NOT NULL,
+    requested_name TEXT,
+    sent_to TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'sending', -- 'sending' | 'sent' | 'failed'
+    error TEXT,
+    created_at TEXT NOT NULL
+  );
+`);
+
+const EMAIL_RE = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
+const addrList = (v) => String(v || '').split(/[,;\s]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+
+export function requestSettings() {
+  const get = (k) => (db.prepare('SELECT value FROM rental_settings WHERE key = ?').get(k) || {}).value || '';
+  return { to: addrList(get('request_to')), cc: addrList(get('request_cc')) };
+}
+
+// Exported for tests. Returns { settings } or { error }.
+export function cleanRequestSettings(b) {
+  const to = addrList(b && b.to), cc = addrList(b && b.cc);
+  const bad = [...to, ...cc].find((a) => !EMAIL_RE.test(a));
+  if (bad) return { error: `"${bad}" doesn't look like an email address.` };
+  if (to.length > 5 || cc.length > 5) return { error: 'Use at most 5 addresses in each box.' };
+  return { settings: { to, cc } };
+}
+
+export function saveRequestSettings(s) {
+  const put = db.prepare('INSERT INTO rental_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+  db.transaction(() => { put.run('request_to', s.to.join(', ')); put.run('request_cc', s.cc.join(', ')); })();
+}
+
+const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const longDate = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const tc = (s) => String(s || '').toLowerCase().replace(/\b([a-z])/g, (c) => c.toUpperCase());
+
+// Exported for tests. Builds the email for the chosen units.
+// view: rentalsFor(...) output for this person; who: { email, name }.
+export function composeRequest(view, b, who, settings) {
+  const kind = b && b.kind === 'repair' ? 'repair' : b && b.kind === 'pickup' ? 'pickup' : null;
+  if (!kind) return { error: 'Choose pickup or repair.' };
+  if (!settings.to.length) return { error: "Requests aren't set up yet: an admin needs to set where they go, in Settings." };
+  if (!view) return { error: 'There is no rental report yet.' };
+  const want = [...new Set((Array.isArray(b.ics) ? b.ics : []).map(String))].slice(0, 100);
+  if (!want.length) return { error: 'Pick at least one unit.' };
+  const byIc = new Map(view.items.map((r) => [r.ic, r]));
+  const units = want.map((ic) => byIc.get(ic)).filter(Boolean);
+  if (units.length !== want.length) return { error: "Some of those units aren't on the latest report for your jobs. Refresh and try again." };
+  const note = String(b.note || '').trim().slice(0, 2000);
+  if (kind === 'repair' && !note) return { error: "Say what's wrong, so the rental company knows what to bring." };
+  const ready = /^\d{4}-\d{2}-\d{2}$/.test(b.readyDate || '') ? b.readyDate : null;
+
+  const what = kind === 'pickup' ? 'Pickup request' : 'Repair request';
+  const sites = [...new Set(units.map((u) => `${tc(u.address)}, ${tc(u.city)} ${u.state}`))];
+  const subject = `${what}: ${units.length === 1 ? `${tc(units[0].desc)} (IC ${units[0].ic})` : `${units.length} units`} at ${sites.length === 1 ? sites[0] : `${sites.length} job sites`}`;
+  const lines = [
+    kind === 'pickup'
+      ? `Please pick up the following rental equipment${ready ? `. It is ready for pickup on ${longDate(ready)}` : ''}.`
+      : 'The following rental equipment needs a repair or service call.',
+  ];
+  const rows = units.map((u) => [u.ic, tc(u.desc), [u.make, u.model].filter(Boolean).join(' '), `${tc(u.address)}, ${tc(u.city)} ${u.state}`, u.branch, u.jobName || u.job || '']);
+  const head = ['IC number', 'Equipment', 'Make / model', 'Job site', 'Branch', 'Job'];
+  const td = 'style="border:1px solid #ccc;padding:4px 8px;text-align:left"';
+  const html = `<p>Hello,</p><p>${escHtml(lines[0])}</p>`
+    + (note ? `<p><b>${kind === 'repair' ? 'Problem' : 'Notes'}:</b> ${escHtml(note).replace(/\n/g, '<br>')}</p>` : '')
+    + `<table style="border-collapse:collapse;font-family:Segoe UI,Arial,sans-serif;font-size:13px"><tr>${head.map((h) => `<th ${td}>${h}</th>`).join('')}</tr>`
+    + rows.map((r) => `<tr>${r.map((c) => `<td ${td}>${escHtml(c)}</td>`).join('')}</tr>`).join('') + '</table>'
+    + `<p>From the on-rent report dated ${escHtml(longDate(view.report.date))}. Please reply to confirm.</p><p>Thank you,<br>${escHtml(who.name || who.email)}<br>3 Phase Conveyor</p>`;
+  const text = [`Hello,`, '', lines[0], ...(note ? ['', `${kind === 'repair' ? 'Problem' : 'Notes'}: ${note}`] : []), '',
+    ...rows.map((r) => `- IC ${r[0]}: ${r[1]}${r[2] ? ` (${r[2]})` : ''}, ${r[3]}, branch ${r[4] || '-'}`), '',
+    `From the on-rent report dated ${longDate(view.report.date)}. Please reply to confirm.`, '', 'Thank you,', who.name || who.email, '3 Phase Conveyor'].join('\n');
+  return { email: { kind, to: settings.to, cc: settings.cc, subject, html, text }, units: units.map((u) => u.ic), note, ready };
+}
+
+export function logRequest(c, who) {
+  const r = db.prepare(`INSERT INTO rental_requests (kind, ics, note, ready_date, requested_by, requested_name, sent_to, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'sending', ?)`).run(c.email.kind, JSON.stringify(c.units), c.note, c.ready, who.email, who.name || '', [...c.email.to, ...c.email.cc].join(', '), new Date().toISOString());
+  return Number(r.lastInsertRowid);
+}
+
+// Only the person who asked can mark their own request sent or failed.
+export function markRequest(id, email, ok, error) {
+  const r = db.prepare("UPDATE rental_requests SET status = ?, error = ? WHERE id = ? AND requested_by = ? AND status = 'sending'")
+    .run(ok ? 'sent' : 'failed', ok ? null : String(error || '').slice(0, 500), id, email);
+  return r.changes > 0;
+}
+
+// Requests sent in the last 60 days for these units, newest first.
+export function requestsFor(ics) {
+  const since = new Date(Date.now() - 60 * 864e5).toISOString();
+  const want = new Set(ics);
+  return db.prepare("SELECT * FROM rental_requests WHERE status = 'sent' AND created_at >= ? ORDER BY created_at DESC").all(since)
+    .map((r) => ({ id: r.id, kind: r.kind, ics: JSON.parse(r.ics).filter((ic) => want.has(ic)), note: r.note, readyDate: r.ready_date, by: r.requested_name || r.requested_by, at: r.created_at }))
+    .filter((r) => r.ics.length);
 }

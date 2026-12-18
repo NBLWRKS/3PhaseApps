@@ -364,6 +364,39 @@ router.put('/rentals/sites', (req, res) => {
   res.json({ ok: true });
 });
 
+// Where repair and pickup requests go (Owner and Admins).
+router.get('/rentals/request-settings', (req, res) => {
+  if (rentalManagers(req, res)) return;
+  res.json(rentals.requestSettings());
+});
+
+router.put('/rentals/request-settings', (req, res) => {
+  if (rentalManagers(req, res)) return;
+  const { settings, error } = rentals.cleanRequestSettings(req.body || {});
+  if (error) return res.status(400).json({ error });
+  rentals.saveRequestSettings(settings);
+  res.json(rentals.requestSettings());
+});
+
+// A repair or pickup request. The server writes the email; the desktop app
+// sends it from the person's own mailbox and then reports back.
+// Body: { kind: 'pickup'|'repair', ics: [...], note, readyDate, preview: true|false }
+router.post('/rentals/requests', (req, res) => {
+  const a = req.access;
+  if (!a.tabs.includes('rentals')) return res.status(403).json({ error: "You don't have access to rentals." });
+  const jobNames = new Map(listJobTags().map((j) => [j.code, j.name]));
+  const c = rentals.composeRequest(rentals.rentalsView(a.jobs, jobNames), req.body || {}, req.msUser, rentals.requestSettings());
+  if (c.error) return res.status(400).json({ error: c.error });
+  if (req.body && req.body.preview) return res.json({ email: c.email });
+  res.json({ id: rentals.logRequest(c, req.msUser), email: c.email });
+});
+
+router.post('/rentals/requests/:id/result', (req, res) => {
+  const b = req.body || {};
+  if (!rentals.markRequest(Number(req.params.id), req.msUser.email, !!b.ok, b.error)) return res.status(404).json({ error: 'No such request waiting to be sent.' });
+  res.json({ ok: true });
+});
+
 // What's on rent, for the jobs this person may see.
 router.get('/rentals', (req, res) => {
   const a = req.access;
