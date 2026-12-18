@@ -21,7 +21,9 @@
 //                      set, one is derived from JWT_SECRET.
 //   QBO_SYNC_MINUTES   How often to copy fresh numbers (default 60)
 //   QBO_HISTORY_START  First date counted and shown (default 2026-01-01). Invoices and
-//                      bills dated before it are left out too.
+//                      bills dated before it are left out too, and so are the
+//                      bill, expense and vendor credit lines behind the
+//                      Financials spending breakdown.
 
 import crypto from 'crypto';
 import db from './db.js';
@@ -236,7 +238,11 @@ const GROUPS = { Income: 'income', COGS: 'cogs', Expenses: 'expenses', OtherInco
 // Turns a ProfitAndLoss report into { columnKey: { income, cogs, expenses, ... } }.
 // The column key is the QuickBooks id for a Customers report ('total' for the
 // total column) or the column title otherwise.
-export function parsePL(report) {
+//
+// With { accounts: true }, each column also gets accounts: [{ id, name, group,
+// amt }], the cost and expense accounts the money went to (sub-accounts named
+// "Parent › Child"). Only accounts with an amount in that column are kept.
+export function parsePL(report, { accounts = false } = {}) {
   // With sub-customers, QuickBooks gives a parent two columns: its own
   // transactions, and "Total <parent>" (parent plus everything under it).
   // The total is kept apart as "<id>#total" so nothing is counted twice.
@@ -251,16 +257,35 @@ export function parsePL(report) {
     return { i, key, title };
   }).slice(1);
   const out = {};
-  for (const c of cols) out[c.key] = { title: c.title, income: 0, cogs: 0, expenses: 0, otherIncome: 0, otherExpenses: 0, grossProfit: 0, netIncome: 0 };
-  const walk = (rows) => {
+  for (const c of cols) out[c.key] = { title: c.title, income: 0, cogs: 0, expenses: 0, otherIncome: 0, otherExpenses: 0, grossProfit: 0, netIncome: 0, ...(accounts ? { accounts: [] } : {}) };
+  const COST = new Set(['cogs', 'expenses', 'otherExpenses']);
+  // Adds one account line (a Data row) to every column that has an amount.
+  const addAccount = (cd, path, grp) => {
+    // A parent account's own postings come as a line named like the parent.
+    const own = String((cd[0] && cd[0].value) || '').trim();
+    const name = [...path, path[path.length - 1] === own ? '' : own].filter(Boolean).join(' › ');
+    const id = cd[0] && cd[0].id ? String(cd[0].id) : name;
+    for (const c of cols) {
+      const amt = num(cd[c.i] && cd[c.i].value);
+      if (amt) out[c.key].accounts.push({ id, name: name || 'Uncategorized', group: grp, amt });
+    }
+  };
+  const walk = (rows, grp, path) => {
     for (const row of (rows && rows.Row) || []) {
       const g = GROUPS[row.group];
       if (g && row.Summary && row.Summary.ColData) {
         for (const c of cols) out[c.key][g] = num(row.Summary.ColData[c.i] && row.Summary.ColData[c.i].value);
-      } else if (row.Rows) walk(row.Rows);
+        // Walk a cost section for its accounts (the section header is the group name, not part of the path).
+        if (accounts && COST.has(g) && row.Rows) walk(row.Rows, g, []);
+      } else if (row.Rows) {
+        const head = row.Header && row.Header.ColData && row.Header.ColData[0] ? String(row.Header.ColData[0].value || '').trim() : '';
+        walk(row.Rows, grp, grp && head ? [...path, head] : path);
+      } else if (grp && accounts && row.ColData && (!row.type || row.type === 'Data')) {
+        addAccount(row.ColData, path, grp);
+      }
     }
   };
-  walk(report && report.Rows);
+  walk(report && report.Rows, null, []);
   for (const k of Object.keys(out)) out[k].cost = out[k].cogs + out[k].expenses;
   return out;
 }
@@ -302,7 +327,7 @@ export async function buildSnapshot(today = new Date()) {
     const p = parsePL((await pl(ymd(s), ymd(e), basis, 'Customers')));
     months.push({ label: s.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }), partial: m === month, byCustomer: p });
   }
-  const life = parsePL(await pl(cfg.historyStart, ymd(today), basis, 'Customers'));
+  const life = parsePL(await pl(cfg.historyStart, ymd(today), basis, 'Customers'), { accounts: true });
 
   const invoices = (await queryAll('Invoice', "Balance > '0'")).map((x) => ({
     id: String(x.Id), doc: x.DocNumber || '', customerId: x.CustomerRef ? String(x.CustomerRef.value) : null,
@@ -332,8 +357,56 @@ export async function buildSnapshot(today = new Date()) {
     timeError = String(e.message || e).slice(0, 300);
   }
 
+  // Cost lines charged to a customer or project, for the spending breakdown.
+  // A failure here leaves everything else alone; the app shows the error.
+  let expenses = [], expensesError = null;
+  try {
+    expenses = await expenseLines(cfg.historyStart);
+  } catch (e) {
+    expensesError = String(e.message || e).slice(0, 300);
+  }
+
   const fromStart = (x) => !x.date || x.date >= cfg.historyStart;
-  return { companyName, basis, year, since: cfg.historyStart, asOf: ymd(today), projects, months, life, invoices: invoices.filter(fromStart), bills: bills.filter(fromStart), cash: round(cash), weekStart, time, timeError };
+  return { expenses, expensesError, companyName, basis, year, since: cfg.historyStart, asOf: ymd(today), projects, months, life, invoices: invoices.filter(fromStart), bills: bills.filter(fromStart), cash: round(cash), weekStart, time, timeError };
+}
+
+// Every bill, expense (check, card or cash purchase) and vendor credit line
+// since `since` that is charged to a customer or project. Item lines take the
+// item's expense account, so each line lands in the same account the P&L uses.
+const TXN_TYPES = [['Purchase', 'Expense'], ['Bill', 'Bill'], ['VendorCredit', 'Vendor credit']];
+export async function expenseLines(since, fetch = queryAll) {
+  const items = new Map((await fetch('Item')).map((i) => [String(i.Id), i]));
+  const out = [];
+  for (const [entity, label] of TXN_TYPES) {
+    for (const t of await fetch(entity, `TxnDate >= '${since}'`)) out.push(...txnLines(t, label, items));
+  }
+  return out;
+}
+
+export function txnLines(t, label, items = new Map()) {
+  // A purchase marked Credit is a refund, and a vendor credit lowers cost.
+  const sign = label === 'Vendor credit' || t.Credit === true ? -1 : 1;
+  const vendor = (t.EntityRef && t.EntityRef.name) || (t.VendorRef && t.VendorRef.name) || '';
+  const out = [];
+  for (const l of t.Line || []) {
+    const a = l.AccountBasedExpenseLineDetail, it = l.ItemBasedExpenseLineDetail, d = a || it;
+    if (!d || !d.CustomerRef || !d.CustomerRef.value) continue;
+    const item = it && it.ItemRef ? items.get(String(it.ItemRef.value)) : null;
+    const acct = a ? a.AccountRef : item && (item.ExpenseAccountRef || item.AssetAccountRef);
+    out.push({
+      qboId: String(d.CustomerRef.value),
+      date: t.TxnDate || null,
+      type: label,
+      doc: t.DocNumber || '',
+      vendor,
+      accountId: acct && acct.value ? String(acct.value) : null,
+      account: (acct && acct.name) || '',
+      item: it && it.ItemRef ? it.ItemRef.name || (item && item.Name) || '' : '',
+      memo: String(l.Description || '').slice(0, 200),
+      amt: round(sign * num(l.Amount)),
+    });
+  }
+  return out;
 }
 
 // One QuickBooks timesheet entry (TimeActivity), cut down to what the Man
@@ -495,6 +568,8 @@ export function financialsFor(snap, linkMap, jobs, jobNames = new Map()) {
       },
       monthly: { income: monthly.map((m) => round(m.income || 0)), cost: monthly.map((m) => round(m.cost || 0)) },
       openInvoices: round(snap.invoices.filter((i) => i.customerId === p.id).reduce((s, i) => s + i.balance, 0)),
+      // Cost to date by account, from the same P&L as life.cost.
+      categories: (l.accounts || []).map((a) => ({ id: a.id, name: a.name, amt: round(a.amt) })),
     });
   }
   jobsOut.sort((a, b) => b.life.income - a.life.income);
@@ -530,5 +605,8 @@ export function financialsFor(snap, linkMap, jobs, jobNames = new Map()) {
     invoices: inv.map((i) => ({ doc: i.doc, qboId: i.customerId, date: i.date, due: i.due, amt: round(i.balance) })),
     ap,
     jobs: jobsOut,
+    // Bill, expense and vendor credit lines behind the categories.
+    expenses: (snap.expenses || []).filter((x) => ids.has(x.qboId)),
+    expensesError: snap.expensesError || null,
   };
 }
