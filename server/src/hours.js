@@ -8,9 +8,11 @@
 // and corrected; nothing here writes back.
 //
 // Trade: QuickBooks has no "trade" field, so the Owner or an Admin picks in
-// Settings where it comes from: the service item, class, payroll item or
-// location (department) on each timesheet line, or the person (each person is
-// given a trade in Settings). Each value can be renamed to a trade there, so
+// Settings where it comes from: the project name (projects named like
+// "HOU3 - Electrical" and "HOU3 - Mechanical" count as job HOU3, trade
+// Electrical or Mechanical, and show as one HOU3 row), the service item,
+// class, payroll item or location (department) on each timesheet line, or the
+// person (each person is given a trade in Settings). Each value can be renamed to a trade there, so
 // "Electrical labor" and "Electrician" can both count as Electrical.
 
 import db from './db.js';
@@ -32,13 +34,33 @@ db.exec(`
   );
 `);
 
-export const SOURCES = ['item', 'class', 'payrollItem', 'department', 'person'];
-export const SOURCE_LABELS = { item: 'Service item', class: 'Class', payrollItem: 'Payroll item', department: 'Location', person: 'Person' };
+export const SOURCES = ['project', 'item', 'class', 'payrollItem', 'department', 'person'];
+export const SOURCE_LABELS = { project: 'Project name', item: 'Service item', class: 'Class', payrollItem: 'Payroll item', department: 'Location', person: 'Person' };
 const NOT_SET = 'Trade not set';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const valueOf = (t, source) => (source === 'person' ? t.person : t[source]) || null;
 const shortName = (n) => String(n || '').split(':').pop().trim();
+
+// "HOU3 - Electrical" -> { base: 'HOU3', trade: 'Electrical' }; null when the name has no " - <trade>" ending.
+export function splitName(name) {
+  const m = shortName(name).match(/^(.*\S)\s+[-–—]\s+(\S.*)$/);
+  return m ? { base: m[1].trim(), trade: m[2].trim() } : null;
+}
+
+// The QuickBooks name of the project/customer a line is on.
+const projectNamer = (snap) => {
+  const byId = new Map(((snap && snap.projects) || []).map((p) => [p.id, p]));
+  return (id) => { const p = byId.get(id); return p ? p.displayName || p.name : ''; };
+};
+
+function valueOf(t, source, nameOf) {
+  if (source === 'person') return t.person || null;
+  if (source === 'project') {
+    const sp = t.customerId ? splitName(nameOf(t.customerId)) : null;
+    return sp ? { id: sp.trade.toLowerCase().slice(0, 40), name: sp.trade } : null;
+  }
+  return t[source] || null;
+}
 
 export function getSettings() {
   const r = db.prepare('SELECT trade_source FROM hours_settings WHERE id = 1').get();
@@ -67,8 +89,12 @@ export function saveSettings({ source, trades }, by) {
 // When the source is 'auto': the first of service item, payroll item, class
 // and location that is filled in on nearly every line and has at least two
 // different values; otherwise trades are set per person.
-export function autoSource(time) {
+export function autoSource(time, snap) {
   if (!time.length) return 'person';
+  const nameOf = projectNamer(snap);
+  const named = time.filter((t) => valueOf(t, 'project', nameOf));
+  const ends = new Set(named.map((t) => valueOf(t, 'project', nameOf).id));
+  if (named.length >= time.length * 0.6 && (ends.size >= 2 || [...ends].some((e) => /mech|elec/.test(e)))) return 'project';
   for (const s of ['item', 'payrollItem', 'class', 'department']) {
     const withValue = time.filter((t) => t[s]);
     if (withValue.length >= time.length * 0.8 && new Set(withValue.map((t) => t[s].id)).size >= 2) return s;
@@ -85,8 +111,8 @@ export function weekOf(date, startDay = 'Monday') {
   return d.toISOString().slice(0, 10);
 }
 
-export function tradeFor(t, source, trades) {
-  const v = valueOf(t, source);
+export function tradeFor(t, source, trades, nameOf = () => '') {
+  const v = valueOf(t, source, nameOf);
   if (!v) return NOT_SET;
   const set = trades.get(`${source}:${v.id}`);
   if (set) return set;
@@ -97,11 +123,12 @@ export function tradeFor(t, source, trades) {
 export function settingsView(snap) {
   const { source, trades } = getSettings();
   const time = (snap && snap.time) || [];
+  const nameOf = projectNamer(snap);
   const values = {};
   for (const s of SOURCES) {
     const m = new Map();
     for (const t of time) {
-      const v = valueOf(t, s);
+      const v = valueOf(t, s, nameOf);
       if (!v) continue;
       if (!m.has(v.id)) m.set(v.id, { key: `${s}:${v.id}`, id: v.id, name: v.name, lines: 0, hours: 0, trade: trades.get(`${s}:${v.id}`) || '' });
       const x = m.get(v.id); x.lines++; x.hours += t.hours;
@@ -111,7 +138,7 @@ export function settingsView(snap) {
   const named = new Set([...trades.values()]);
   return {
     source,
-    resolved: source === 'auto' ? autoSource(time) : source,
+    resolved: source === 'auto' ? autoSource(time, snap) : source,
     labels: SOURCE_LABELS,
     lines: time.length,
     values,
@@ -127,7 +154,8 @@ export function hoursFor(snap, linkMap, jobs, jobNames = new Map()) {
   const allowed = new Set((jobs || []).map(String));
   const { source: chosen, trades } = getSettings();
   const time = snap.time || [];
-  const source = chosen === 'auto' ? autoSource(time) : chosen;
+  const source = chosen === 'auto' ? autoSource(time, snap) : chosen;
+  const nameOf = projectNamer(snap);
   const projById = new Map((snap.projects || []).map((p) => [p.id, p]));
   // The job a QuickBooks customer belongs to: its own match, else its nearest matched parent.
   const jobOf = (id) => {
@@ -145,25 +173,42 @@ export function hoursFor(snap, linkMap, jobs, jobNames = new Map()) {
   const personIdx = new Map(), people = [];
   const cells = new Map();
   const tradeTotals = new Map();
+  // With trades in project names, "HOU3 - Electrical" and "HOU3 - Mechanical"
+  // (under the same customer) are one row, HOU3, with a column per trade, and
+  // matching either one to a job puts both on that job.
+  const groupOf = (p) => {
+    const sp = source === 'project' && p ? splitName(p.displayName || p.name) : null;
+    return sp ? { key: `${p.parentId || ''}|${sp.base.toLowerCase()}`, base: sp.base } : null;
+  };
+  const groupJob = new Map();
+  for (const p of projById.values()) {
+    const g = groupOf(p), j = g && jobOf(p.id);
+    if (j && !groupJob.has(g.key)) groupJob.set(g.key, j);
+  }
   for (const t of time) {
-    const job = t.customerId ? jobOf(t.customerId) : null;
+    const p0 = projById.get(t.customerId || '');
+    const g = groupOf(p0);
+    const job = (t.customerId ? jobOf(t.customerId) : null) || (g ? groupJob.get(g.key) || null : null);
     if (!all && !(job && allowed.has(job))) continue;
     const wk = weekOf(t.date, snap.weekStart);
     if (!wk) continue;
-    const pid = t.customerId || '';
+    const sp = g ? { base: g.base } : null;
+    const pid = g ? g.key : t.customerId || '';
     if (!projIdx.has(pid)) {
-      const p = projById.get(pid);
+      const p = p0;
       const root = p ? rootOf(p) : null;
       projIdx.set(pid, projects.length);
       projects.push({
-        qboId: pid || null,
-        name: p ? p.name : pid ? `QuickBooks customer ${pid}` : 'No customer or project',
-        shortName: p ? p.displayName || shortName(p.name) : pid ? `Customer ${pid}` : 'No customer or project',
-        customerName: root ? root.displayName || shortName(root.name) : '',
+        qboId: t.customerId || null,
+        name: p ? (sp ? String(p.name).replace(/[^:]*$/, sp.base) : p.name) : t.customerId ? `QuickBooks customer ${t.customerId}` : 'No customer or project',
+        shortName: sp ? sp.base : p ? p.displayName || shortName(p.name) : t.customerId ? `Customer ${t.customerId}` : 'No customer or project',
+        customerName: root && root !== p ? root.displayName || shortName(root.name) : '',
         job, jobName: job ? jobNames.get(job) || null : null,
       });
+    } else if (job && !projects[projIdx.get(pid)].job) {
+      Object.assign(projects[projIdx.get(pid)], { job, jobName: jobNames.get(job) || null });
     }
-    const trade = tradeFor(t, source, trades);
+    const trade = tradeFor(t, source, trades, nameOf);
     if (!tradeIdx.has(trade)) { tradeIdx.set(trade, tradeList.length); tradeList.push(trade); }
     tradeTotals.set(trade, (tradeTotals.get(trade) || 0) + t.hours);
     const per = t.person ? t.person.id : '';

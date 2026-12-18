@@ -324,7 +324,9 @@ router.put('/qbo/links', (req, res) => {
 export function suggestJob(p, jobs) {
   const k = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const names = [k(p.displayName), k(p.name), k(String(p.name).split(':').pop())].filter(Boolean);
-  const hit = jobs.find((j) => names.includes(k(j.name))) || jobs.find((j) => k(j.name).length >= 4 && names.some((n) => n.includes(k(j.name))));
+  // Also "HOU3 - Electrical" -> job tag HOU3.
+  const hit = jobs.find((j) => names.includes(k(j.name))) || jobs.find((j) => k(j.name).length >= 4 && names.some((n) => n.includes(k(j.name))))
+    || jobs.find((j) => k(j.id).length >= 3 && names.some((n) => n === k(j.id) || n.startsWith(k(j.id) + ' ')));
   return hit ? String(hit.id) : null;
 }
 
