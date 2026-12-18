@@ -19,7 +19,8 @@
 //   QBO_TOKEN_KEY      Secret used to encrypt the stored refresh token. If not
 //                      set, one is derived from JWT_SECRET.
 //   QBO_SYNC_MINUTES   How often to copy fresh numbers (default 60)
-//   QBO_HISTORY_START  First date counted for job-to-date totals (default 2015-01-01)
+//   QBO_HISTORY_START  First date counted and shown (default 2026-01-01). Invoices and
+//                      bills dated before it are left out too.
 
 import crypto from 'crypto';
 import db from './db.js';
@@ -63,7 +64,7 @@ export function qboConfig() {
     revokeUrl: process.env.QBO_REVOKE_URL || 'https://developer.api.intuit.com/v2/oauth2/tokens/revoke',
     apiBase: process.env.QBO_API_BASE || (env === 'production' ? 'https://quickbooks.api.intuit.com' : 'https://sandbox-quickbooks.api.intuit.com'),
     syncMinutes: Math.max(15, Number(process.env.QBO_SYNC_MINUTES || 60) || 60),
-    historyStart: /^\d{4}-\d{2}-\d{2}$/.test(process.env.QBO_HISTORY_START || '') ? process.env.QBO_HISTORY_START : '2015-01-01',
+    historyStart: /^\d{4}-\d{2}-\d{2}$/.test(process.env.QBO_HISTORY_START || '') ? process.env.QBO_HISTORY_START : '2026-01-01',
   };
 }
 
@@ -235,11 +236,18 @@ const GROUPS = { Income: 'income', COGS: 'cogs', Expenses: 'expenses', OtherInco
 // The column key is the QuickBooks id for a Customers report ('total' for the
 // total column) or the column title otherwise.
 export function parsePL(report) {
+  // With sub-customers, QuickBooks gives a parent two columns: its own
+  // transactions, and "Total <parent>" (parent plus everything under it).
+  // The total is kept apart as "<id>#total" so nothing is counted twice.
+  const seen = new Set();
   const cols = ((report && report.Columns && report.Columns.Column) || []).map((c, i) => {
     const meta = (c.MetaData || []).find((m) => m.Name === 'ColKey');
-    let key = meta && meta.Value !== undefined && meta.Value !== '' ? String(meta.Value) : String(c.ColTitle || '');
-    if (/^total$/i.test(String(c.ColTitle || '')) || key === 'total') key = 'total';
-    return { i, key, title: String(c.ColTitle || '') };
+    const title = String(c.ColTitle || '');
+    let key = meta && meta.Value !== undefined && meta.Value !== '' ? String(meta.Value) : title;
+    if (/^total$/i.test(title) || key === 'total') key = 'total';
+    else if (seen.has(key) || /^total\s+/i.test(title)) key = key.replace(/#total$/, '') + '#total';
+    seen.add(key);
+    return { i, key, title };
   }).slice(1);
   const out = {};
   for (const c of cols) out[c.key] = { title: c.title, income: 0, cogs: 0, expenses: 0, otherIncome: 0, otherExpenses: 0, grossProfit: 0, netIncome: 0 };
@@ -313,7 +321,8 @@ export async function buildSnapshot(today = new Date()) {
   const banks = await queryAll('Account', "AccountType = 'Bank'");
   const cash = banks.filter((a) => a.Active !== false).reduce((s, a) => s + num(a.CurrentBalance), 0);
 
-  return { companyName, basis, year, asOf: ymd(today), projects, months, life, invoices, bills, cash: round(cash) };
+  const fromStart = (x) => !x.date || x.date >= cfg.historyStart;
+  return { companyName, basis, year, since: cfg.historyStart, asOf: ymd(today), projects, months, life, invoices: invoices.filter(fromStart), bills: bills.filter(fromStart), cash: round(cash) };
 }
 
 // ---------- sync loop ----------
@@ -420,6 +429,8 @@ export function financialsFor(snap, linkMap, jobs, jobNames = new Map()) {
     return all ? true : !!(j && allowedJob.has(j));
   };
   const projById = new Map(snap.projects.map((p) => [p.id, p]));
+  const rootOf = (p) => { let r = p; for (let n = 0; r && r.parentId && projById.has(r.parentId) && n < 20; n++) r = projById.get(r.parentId); return r || p; };
+  const shortName = (p) => p.displayName || String(p.name).split(':').pop();
   const anyActivity = (id) => (snap.life[id] && (snap.life[id].income || snap.life[id].cost)) || snap.invoices.some((i) => i.customerId === id) || snap.bills.some((b) => b.customerId === id);
 
   const jobsOut = [];
@@ -434,7 +445,13 @@ export function financialsFor(snap, linkMap, jobs, jobNames = new Map()) {
       job: linked,
       jobName: linked ? jobNames.get(linked) || null : null,
       name: p.name,
+      shortName: shortName(p),
       kind: p.isProject ? 'project' : p.isJob ? 'sub-customer' : 'customer',
+      // Every figure on this row is this customer's or project's own, never a
+      // roll-up, so adding a customer and its projects together is safe.
+      parentId: p.parentId,
+      customerId: rootOf(p).id,
+      customerName: shortName(rootOf(p)),
       life: { income: round(l.income || 0), cost: round(l.cost || 0), net: round((l.income || 0) - (l.cost || 0)) },
       ytd: {
         income: round(monthly.reduce((s, m) => s + (m.income || 0), 0)),
@@ -466,6 +483,7 @@ export function financialsFor(snap, linkMap, jobs, jobNames = new Map()) {
     asOf: snap.asOf,
     syncedAt: snap.syncedAt,
     scope: all ? 'company' : 'jobs',
+    since: snap.since || qboConfig().historyStart,
     months,
     partialLast: snap.months.length ? !!snap.months[snap.months.length - 1].partial : false,
     revenue: sum('income'),
