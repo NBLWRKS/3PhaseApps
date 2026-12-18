@@ -30,7 +30,7 @@ import { updateFeed, updateDownload } from './dashboard-updates.js';
 
 const router = express.Router();
 
-export const ALL_TABS = ['overview', 'financials', 'progress', 'change-orders', 'quotes', 'hours', 'schedule', 'rentals'];
+export const ALL_TABS = ['overview', 'financials', 'progress', 'change-orders', 'quotes', 'hours', 'schedule', 'rentals', 'costs'];
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS dashboard_members (
@@ -426,14 +426,15 @@ router.get('/change-orders', (req, res) => {
   res.json({ orders: co.list(a.jobs, a.showMoney), statuses: co.STATUSES, canManage: !!a.canManageUsers });
 });
 
-// Rates, equipment and each job's project number, customer and site.
+// Costs, equipment, letter text and each job's letter details.
 router.get('/change-orders/settings', (req, res) => {
-  if (coTab(req, res)) return;
+  if (!req.access.tabs.includes('costs') && coTab(req, res)) return;
   res.json(co.settings());
 });
 
+// Costs tab: the Owner, Admins, and users who were given the Costs tab.
 router.put('/change-orders/settings', (req, res) => {
-  if (!req.access.canManageUsers) return res.status(403).json({ error: 'Only the owner or an admin can change change order rates.' });
+  if (!req.access.tabs.includes('costs')) return res.status(403).json({ error: "You don't have access to edit costs." });
   const { settings } = co.cleanSettings(req.body || {});
   co.saveSettings(settings, req.msUser.email);
   res.json(co.settings());
@@ -445,8 +446,8 @@ router.post('/change-orders', async (req, res) => {
   if (coTab(req, res)) return;
   const a = req.access;
   const b = req.body || {};
-  const jobNames = new Map(listJobTags().map((j) => [j.code, j.name]));
-  const { order, error } = co.priceOrder(b, co.settings(), jobNames);
+  const jobs = new Map(listJobTags().map((j) => [j.code, { name: j.name, city: j.city }]));
+  const { order, error } = co.priceOrder(b, co.settings(), jobs);
   if (error) return res.status(400).json({ error });
   if (!jobOk(a, order.job)) return res.status(403).json({ error: "You don't have access to that job." });
   if (b.preview) return res.json({ order });
